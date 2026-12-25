@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini SIEM</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>Mini SIEM</h1>
+    <p>{{ summary.events }} olay incelendi, {{ summary.suspicious_ips }} şüpheli IP bulundu. Zamanlar UTC.</p>
+  </header>
+
+  <nav class="tiles" aria-label="Önem derecesine göre süz">
+    <a class="tile" href="{{ url_for('index') }}" {% if not selected %}aria-current="true"{% endif %}>
+      <span>Tüm uyarılar</span><strong>{{ summary.alerts }}</strong>
+    </a>
+    {% for severity, count in summary.by_severity.items() %}
+    <a class="tile" href="{{ url_for('index', severity=severity) }}" {% if selected == severity %}aria-current="true"{% endif %}>
+      <span><i class="dot {{ severity }}"></i>{{ labels[severity] }}</span><strong>{{ count }}</strong>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <main>
+    <section>
+      <h2>Uyarılar</h2>
+      {% if alerts %}
+      <div class="scroll">
+      <table>
+        <thead><tr><th>Önem</th><th>Başlangıç</th><th>IP</th><th>Ne oldu?</th></tr></thead>
+        <tbody>
+        {% for alert in alerts %}
+          <tr>
+            <td class="nowrap"><i class="dot {{ alert.severity }}"></i>{{ labels[alert.severity] }}</td>
+            <td class="nowrap">{{ alert.first_seen.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+            <td class="nowrap"><code>{{ alert.ip }}</code></td>
+            <td>
+              {{ alert.message }}
+              <details>
+                <summary>Kanıt</summary>
+                <p>Kural: <code>{{ alert.rule }}</code></p>
+                <pre>{{ alert.evidence | tojson(indent=2) }}</pre>
+              </details>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% else %}
+      <p class="muted">Gösterilecek uyarı yok.</p>
+      {% endif %}
+    </section>
+
+    {% if top_ips %}
+    <section>
+      <h2>En çok uyarı üreten IP'ler</h2>
+      <ul class="bars">
+        {% for ip, count in top_ips %}
+        <li title="{{ ip }}: {{ count }} uyarı">
+          <code>{{ ip }}</code>
+          <svg height="12" aria-hidden="true"><rect width="{{ (100 * count / top_ips[0][1]) | round(1) }}%" height="12" rx="4"/></svg>
+          <span>{{ count }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>

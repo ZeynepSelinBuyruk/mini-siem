@@ -1,0 +1,48 @@
+import json
+from datetime import datetime, timezone
+
+from mini_siem.cli import main
+from mini_siem.dashboard import create_app
+from mini_siem.models import Alert
+from mini_siem.report import to_text
+
+NOW = datetime(2026, 12, 20, tzinfo=timezone.utc)
+
+
+def alert(message, severity="high"):
+    return Alert("test", severity, "203.0.113.5", NOW, NOW, 1, message, {"user": message})
+
+
+def test_demo_finds_every_planted_attack(tmp_path, capsys):
+    report = tmp_path / "report.json"
+    assert main(["--demo", "--json", str(report)]) == 0
+    assert "9 uyarı" in capsys.readouterr().out
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert data["summary"]["by_severity"] == {"critical": 1, "high": 5, "medium": 2, "low": 1}
+    assert not any(a["ip"].startswith("192.0.2.") for a in data["alerts"])  # Normal kullanıcılar temiz.
+
+
+def test_missing_file_is_reported(capsys):
+    assert main(["--ssh", "yok.log"]) == 1
+    assert "yok.log" in capsys.readouterr().err
+
+
+def test_terminal_output_strips_control_characters():
+    assert "\033" not in to_text([], [alert("\033[2Jroot")])
+
+
+def test_dashboard_escapes_log_content():
+    page = create_app([], [alert("<script>alert(1)</script>")]).test_client().get("/")
+    assert page.status_code == 200
+    assert b"<script" not in page.data
+
+
+def test_dashboard_filters_by_severity():
+    client = create_app([], [alert("birinci"), alert("ikinci", "low")]).test_client()
+    page = client.get("/?severity=low").text
+    assert "ikinci" in page and "birinci" not in page
+
+
+def test_dashboard_rejects_foreign_host():
+    client = create_app([], []).test_client()
+    assert client.get("/", headers={"Host": "kotu.example"}).status_code == 400

@@ -1,0 +1,134 @@
+# Mini SIEM
+
+Logları okuyan, şüpheli davranışları kurallarla yakalayan ve uyarıları web panelinde gösteren küçük bir tehdit tespit aracı.
+
+*A small, educational SIEM in Python: it parses SSH, web and firewall logs, applies detection rules and shows alerts in the terminal, as JSON or in a web dashboard.*
+
+![Mini SIEM demosu: önce terminal raporu, sonra web paneli](docs/demo.gif)
+
+## Neden?
+
+SIEM (Security Information and Event Management), farklı sistemlerin loglarını tek yerde toplayıp saldırı belirtisi arayan yazılımdır. Splunk ve Wazuh gibi araçlar bunu büyük ölçekte yapar. Bu proje aynı fikrin çekirdeğini okunabilir boyutta kurar: **log → olay → kural → uyarı**.
+
+## Demo
+
+Depoda hazır örnek loglar var, denemek için kendi loguna ihtiyacın yok. [Kurulumdan](#kurulum) sonra:
+
+```bash
+python -m mini_siem --demo
+```
+
+Çıktı:
+
+```text
+529 olay incelendi, 9 uyarı, 4 şüpheli IP
+
+KRİTİK  2026-12-20 14:05:00  198.51.100.23    Şifre denemelerinden sonra 'deploy' hesabına giriş yapıldı
+YÜKSEK  2026-12-20 03:12:00  203.0.113.45     40 başarısız SSH girişi, 8 farklı kullanıcı adı
+YÜKSEK  2026-12-20 09:41:00  198.51.100.77    2 istekte SQL injection kalıbı
+YÜKSEK  2026-12-20 09:41:20  198.51.100.77    1 istekte Path traversal kalıbı
+YÜKSEK  2026-12-20 09:41:30  198.51.100.77    1 istekte XSS kalıbı
+YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 farklı kullanıcı adı
+ORTA    2026-12-20 02:58:00  203.0.113.45     26 farklı port denendi
+ORTA    2026-12-20 16:40:00  203.0.113.99     150 yoğun web isteği
+DÜŞÜK   2026-12-20 09:30:00  198.51.100.77    20 farklı sayfa arandı (404)
+```
+
+Bu çıktıda bir saldırı hikâyesi okunabiliyor: `198.51.100.23`, `deploy` hesabına 12 kez yanlış şifre denemiş ve sonunda girmiş. İlk bakılması gereken uyarı bu olduğu için en üstte.
+
+Aynı uyarıları panelde görmek için komuta `--serve` ekle ve <http://127.0.0.1:5000> adresini aç:
+
+```bash
+python -m mini_siem --demo --serve
+```
+
+![Web paneli](docs/panel.png)
+
+Uyarılar JSON olarak da alınabilir: `--json report.json` ile dosyaya, panel açıkken `/api/alerts` adresinden.
+
+```json
+{
+  "rule": "ssh_login_after_brute_force",
+  "severity": "critical",
+  "ip": "198.51.100.23",
+  "first_seen": "2026-12-20T14:05:00+00:00",
+  "last_seen": "2026-12-20T14:06:10+00:00",
+  "count": 13,
+  "message": "Şifre denemelerinden sonra 'deploy' hesabına giriş yapıldı",
+  "evidence": { "user": "deploy", "failed_attempts": 12 }
+}
+```
+
+## Kurulum
+
+Python 3.10 veya üstü gerekir.
+
+```bash
+git clone https://github.com/ZeynepSelinBuyruk/mini-siem.git
+cd mini-siem
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Kendi loglarınla kullanma
+
+```bash
+python -m mini_siem --ssh auth.log --web access.log --firewall ufw.log
+```
+
+Üç seçenek de isteğe bağlıdır ve aynı seçenek birden çok kez verilebilir. Bütün seçenekler için: `python -m mini_siem --help`.
+
+| Seçenek | Beklenen biçim |
+|---|---|
+| `--ssh` | OpenSSH kayıtları (`/var/log/auth.log`) |
+| `--web` | Apache/Nginx "combined" biçimi (`access.log`) |
+| `--firewall` | UFW engelleme kayıtları (`/var/log/ufw.log`) |
+
+Bütün zamanlar UTC'ye çevrilir. Saat dilimi yazmayan syslog satırları UTC kabul edilir.
+
+## Kurallar
+
+| Kural | Ne zaman uyarır? | Önem | MITRE ATT&CK |
+|---|---|---|---|
+| `ssh_login_after_brute_force` | Şifre denemelerinden sonraki 10 dakika içinde aynı IP giriş yaparsa | Kritik | [T1078](https://attack.mitre.org/techniques/T1078/) |
+| `ssh_brute_force` | Aynı IP 2 dakikada 5 başarısız giriş yaparsa | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
+| `web_attack_pattern` | Adreste SQL injection, path traversal veya XSS kalıbı varsa | Yüksek | [T1190](https://attack.mitre.org/techniques/T1190/) |
+| `port_scan` | Aynı IP 1 dakikada 10 farklı porta bağlanmayı denerse | Orta | [T1046](https://attack.mitre.org/techniques/T1046/) |
+| `request_flood` | Aynı IP 1 dakikada 100 istek gönderirse | Orta | [T1499](https://attack.mitre.org/techniques/T1499/) |
+| `web_path_scan` | Aynı IP 1 dakikada 15 farklı olmayan sayfa ararsa | Düşük | [T1595](https://attack.mitre.org/techniques/T1595/) |
+
+Süreye bağlı kurallar kayan zaman penceresi kullanır. Uzun süren tek bir saldırı yüzlerce değil, tek uyarı üretir. Eşikler [`rules.py`](mini_siem/rules.py) dosyasının başındadır.
+
+## Nasıl çalışır?
+
+```text
+log dosyaları ─→ parsers.py ─→ rules.py ─→ report.py     (terminal, JSON)
+                  (Event)       (Alert)  └→ dashboard.py  (web paneli)
+```
+
+Loglardaki metnin bir kısmını saldırgan yazar, bu yüzden araç loga güvenmez:
+
+- Kullanıcı adının içine sahte IP yazmak, uyarıdaki IP'yi değiştirmez.
+- Terminal raporundaki kontrol karakterleri temizlenir.
+- Panel log metnini HTML olarak çalıştırmaz ve yalnızca kendi bilgisayarından açılır.
+
+## Testler
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Örnek logları yeniden üretmek için: `python scripts/make_sample_logs.py`.
+
+## Sınırlar
+
+- Dosyaları bir kez okur, canlı izleme yapmaz.
+- IP'ye göre çalışır; çok sayıda IP'ye dağıtılmış saldırıları birleştirmez.
+- Web kalıpları yalnızca istek adresine bakar. POST gövdesi access.log'da bulunmaz.
+- Port taraması tespiti yalnızca güvenlik duvarının engellediği bağlantıları görür.
+
+## Yasal uyarı
+
+Bu proje eğitim amaçlıdır. Yalnızca kendi lab ortamında veya incelemek için açık iznin olan sistemlerin loglarıyla kullan. Örnek loglar uydurmadır; dış IP'ler belgeler için ayrılmış aralıklardan gelir (RFC 5737).

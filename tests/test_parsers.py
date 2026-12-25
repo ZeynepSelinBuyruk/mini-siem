@@ -1,0 +1,68 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from mini_siem.parsers import parse_firewall, parse_ssh, parse_web
+
+PREFIX = "Dec 20 10:15:01 lab sshd[123]: "
+
+
+def test_failed_login():
+    [event] = parse_ssh(PREFIX + "Failed password for invalid user admin from 203.0.113.5 port 4000 ssh2", 2026)
+    assert (event.kind, event.ip, event.details["user"]) == ("login_failed", "203.0.113.5", "admin")
+    assert event.time == datetime(2026, 12, 20, 10, 15, 1, tzinfo=timezone.utc)
+
+
+def test_successful_key_login():
+    [event] = parse_ssh(
+        PREFIX + "Accepted publickey for ayse from 192.0.2.1 port 4000 ssh2: ED25519 SHA256:abc", 2026
+    )
+    assert (event.kind, event.details["user"]) == ("login_ok", "ayse")
+
+
+def test_iso_timestamp_is_converted_to_utc():
+    line = "2026-12-20T10:15:01.5+03:00 lab sshd-session[1]: Failed password for root from 203.0.113.5 port 1 ssh2"
+    [event] = parse_ssh(line)
+    assert event.time.hour == 7
+
+
+def test_repeated_message_counts_every_attempt():
+    line = PREFIX + "message repeated 3 times: [ Failed password for root from 203.0.113.5 port 1 ssh2]"
+    assert len(parse_ssh(line, 2026)) == 3
+
+
+def test_attacker_cannot_fake_ip_through_username():
+    line = PREFIX + "Failed password for invalid user x from 192.0.2.1 port 1 ssh2 from 203.0.113.5 port 2 ssh2"
+    [event] = parse_ssh(line, 2026)
+    assert event.ip == "203.0.113.5"
+
+
+def test_syslog_without_year_is_never_in_the_future():
+    for month in ("Jan", "Jun", "Dec"):
+        line = f"{month} 15 10:00:00 lab sshd[1]: Failed password for root from 203.0.113.5 port 1 ssh2"
+        [event] = parse_ssh(line)
+        assert (event.time - datetime.now(timezone.utc)).days < 1
+
+
+def test_web_request():
+    line = '203.0.113.5 - - [20/Dec/2026:13:00:00 +0300] "GET /a?b=1 HTTP/1.1" 404 12 "-" "curl/8"'
+    [event] = parse_web(line)
+    assert event.time.hour == 10
+    assert event.details == {"method": "GET", "path": "/a?b=1", "status": 404, "agent": "curl/8"}
+
+
+def test_malformed_web_request_is_kept():
+    [event] = parse_web(r'203.0.113.5 - - [20/Dec/2026:13:00:00 +0000] "\x16\x03\x01" 400 0 "-" "-"')
+    assert event.details["path"] == r"\x16\x03\x01"
+
+
+def test_firewall_block():
+    line = "Dec 20 10:15:01 lab kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.5 DST=192.0.2.1 PROTO=TCP SPT=9 DPT=22 SYN"
+    [event] = parse_firewall(line, 2026)
+    assert (event.ip, event.details["port"]) == ("203.0.113.5", 22)
+
+
+@pytest.mark.parametrize("parser", [parse_ssh, parse_web, parse_firewall])
+@pytest.mark.parametrize("line", ["", "bozuk satır", PREFIX + "Failed password for root from ev port 1 ssh2"])
+def test_unknown_lines_are_skipped(parser, line):
+    assert parser(line, 2026) == []

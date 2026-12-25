@@ -1,0 +1,211 @@
+"""Tespit kuralları.
+
+Her kural olay listesini alır, uyarı listesi döndürür. Yeni kural eklemek
+için bir fonksiyon yazıp dosyanın sonundaki RULES listesine eklemek yeterli.
+
+Eşikler öğretici varsayılanlardır. Gerçek bir ortamda, o ortamın normal
+trafiğine bakılarak ayarlanmaları gerekir.
+"""
+
+import re
+from collections import Counter, defaultdict
+from collections.abc import Callable, Hashable, Iterable
+from datetime import timedelta
+from urllib.parse import unquote_plus
+
+from .models import SEVERITIES, Alert, Event
+
+BRUTE_FORCE_FAILURES = 5
+BRUTE_FORCE_WINDOW = timedelta(minutes=2)
+# Şifre denemelerinden sonra bu süre içinde gelen başarılı giriş şüpheli sayılır.
+COMPROMISE_WINDOW = timedelta(minutes=10)
+
+PORT_SCAN_PORTS = 10
+PORT_SCAN_WINDOW = timedelta(minutes=1)
+
+REQUEST_FLOOD_COUNT = 100
+REQUEST_FLOOD_WINDOW = timedelta(minutes=1)
+
+NOT_FOUND_PATHS = 15
+NOT_FOUND_WINDOW = timedelta(minutes=1)
+
+ATTACK_PATTERNS = {
+    # UNION ile SELECT arasında yalnızca boşluk veya /* yorum */ olabilir; aksi halde
+    # "/union-listesi/select" gibi masum adresler de yakalanırdı.
+    "SQL injection": re.compile(
+        r"\bunion(?:\s|/\*.*?\*/)+(?:all(?:\s|/\*.*?\*/)+)?select\b"
+        r"|'\s*or\s+'?\d+'?\s*=\s*'?\d+"
+        r"|\bsleep\(\d+\)",
+        re.I,
+    ),
+    "Path traversal": re.compile(r"\.\./|\.\.\\|/etc/passwd", re.I),
+    "XSS": re.compile(r"<script\b|\bonerror\s*=|javascript:", re.I),
+}
+
+
+def _by_ip(events: Iterable[Event]) -> dict[str, list[Event]]:
+    groups: dict[str, list[Event]] = defaultdict(list)
+    for event in events:
+        groups[event.ip].append(event)
+    return groups
+
+
+def find_bursts(
+    events: list[Event],
+    window: timedelta,
+    threshold: int,
+    distinct: Callable[[Event], Hashable] | None = None,
+) -> list[list[Event]]:
+    """Kayan zaman penceresiyle yoğunlaşmaları bulur.
+
+    Zamana göre sıralı olayların üzerinde `window` genişliğinde bir pencere
+    kaydırır. Penceredeki olay sayısı (`distinct` verildiyse farklı değer
+    sayısı) `threshold` değerine ulaşırsa o olaylar bir "burst" olur. Üst üste
+    binen pencereler birleştirilir: süren tek saldırı yüzlerce değil, tek
+    uyarı üretir.
+    """
+    ranges: list[list[int]] = []
+    seen: Counter = Counter()
+    start = 0
+    for end, event in enumerate(events):
+        seen[distinct(event) if distinct else end] += 1
+        while event.time - events[start].time > window:
+            key = distinct(events[start]) if distinct else start
+            seen[key] -= 1
+            if not seen[key]:
+                del seen[key]
+            start += 1
+        if len(seen) >= threshold:
+            if ranges and start <= ranges[-1][1]:
+                ranges[-1][1] = end
+            else:
+                ranges.append([start, end])
+    return [events[first : last + 1] for first, last in ranges]
+
+
+def _alert(rule: str, severity: str, burst: list[Event], message: str, evidence: dict) -> Alert:
+    return Alert(rule, severity, burst[0].ip, burst[0].time, burst[-1].time, len(burst), message, evidence)
+
+
+def ssh_brute_force(events: list[Event]) -> list[Alert]:
+    """Aynı IP kısa sürede çok sayıda başarısız SSH girişi yapıyor."""
+    alerts = []
+    for ip_events in _by_ip(e for e in events if e.source == "ssh").values():
+        failures = [e for e in ip_events if e.kind == "login_failed"]
+        for burst in find_bursts(failures, BRUTE_FORCE_WINDOW, BRUTE_FORCE_FAILURES):
+            users = sorted({e.details["user"] for e in burst})
+            alerts.append(
+                _alert(
+                    "ssh_brute_force",
+                    "high",
+                    burst,
+                    f"{len(burst)} başarısız SSH girişi, {len(users)} farklı kullanıcı adı",
+                    {"users": users[:10]},
+                )
+            )
+    return alerts
+
+
+def ssh_login_after_brute_force(events: list[Event]) -> list[Alert]:
+    """Şifre denemelerinin ardından aynı IP giriş yapmayı başarıyor."""
+    alerts = []
+    for ip_events in _by_ip(e for e in events if e.source == "ssh").values():
+        failures = [e for e in ip_events if e.kind == "login_failed"]
+        logins = [e for e in ip_events if e.kind == "login_ok"]
+        for burst in find_bursts(failures, BRUTE_FORCE_WINDOW, BRUTE_FORCE_FAILURES):
+            # Eşiğin aşıldığı andan sonraki ilk başarılı giriş.
+            suspicious_from = burst[BRUTE_FORCE_FAILURES - 1].time
+            deadline = burst[-1].time + COMPROMISE_WINDOW
+            login = next((e for e in logins if suspicious_from <= e.time <= deadline), None)
+            if login:
+                user = login.details["user"]
+                alerts.append(
+                    Alert(
+                        "ssh_login_after_brute_force",
+                        "critical",
+                        login.ip,
+                        burst[0].time,
+                        login.time,
+                        len(burst) + 1,
+                        f"Şifre denemelerinden sonra '{user}' hesabına giriş yapıldı",
+                        {"user": user, "failed_attempts": len(burst)},
+                    )
+                )
+    return alerts
+
+
+def port_scan(events: list[Event]) -> list[Alert]:
+    """Aynı IP kısa sürede çok sayıda farklı porta bağlanmayı deniyor."""
+    alerts = []
+    for ip_events in _by_ip(e for e in events if e.source == "firewall").values():
+        for burst in find_bursts(ip_events, PORT_SCAN_WINDOW, PORT_SCAN_PORTS, lambda e: e.details["port"]):
+            ports = sorted({e.details["port"] for e in burst})
+            alerts.append(
+                _alert("port_scan", "medium", burst, f"{len(ports)} farklı port denendi", {"ports": ports[:20]})
+            )
+    return alerts
+
+
+def request_flood(events: list[Event]) -> list[Alert]:
+    """Aynı IP kısa sürede çok fazla web isteği gönderiyor."""
+    alerts = []
+    for ip_events in _by_ip(e for e in events if e.source == "web").values():
+        for burst in find_bursts(ip_events, REQUEST_FLOOD_WINDOW, REQUEST_FLOOD_COUNT):
+            top_paths = Counter(e.details["path"] for e in burst).most_common(3)
+            alerts.append(
+                _alert("request_flood", "medium", burst, f"{len(burst)} yoğun web isteği", {"top_paths": top_paths})
+            )
+    return alerts
+
+
+def web_path_scan(events: list[Event]) -> list[Alert]:
+    """Aynı IP var olmayan çok sayıda farklı sayfa arıyor (404)."""
+    alerts = []
+    missing = (e for e in events if e.source == "web" and e.details["status"] == 404)
+    for ip_events in _by_ip(missing).values():
+        for burst in find_bursts(ip_events, NOT_FOUND_WINDOW, NOT_FOUND_PATHS, lambda e: e.details["path"]):
+            paths = sorted({e.details["path"] for e in burst})
+            alerts.append(
+                _alert("web_path_scan", "low", burst, f"{len(paths)} farklı sayfa arandı (404)", {"paths": paths[:10]})
+            )
+    return alerts
+
+
+def web_attack_pattern(events: list[Event]) -> list[Alert]:
+    """İstek adresinde bilinen bir saldırı kalıbı var."""
+    hits: dict[tuple[str, str], list[Event]] = defaultdict(list)
+    for event in events:
+        if event.source != "web":
+            continue
+        # Saldırganlar kalıbı gizlemek için adresi bir veya iki kez kodlayabilir.
+        path = unquote_plus(unquote_plus(event.details["path"]))
+        for name, pattern in ATTACK_PATTERNS.items():
+            if pattern.search(path):
+                hits[event.ip, name].append(event)
+    return [
+        _alert(
+            "web_attack_pattern",
+            "high",
+            matched,
+            f"{len(matched)} istekte {name} kalıbı",
+            {"attack": name, "paths": [e.details["path"] for e in matched[:5]]},
+        )
+        for (_, name), matched in hits.items()
+    ]
+
+
+RULES = [
+    ssh_login_after_brute_force,
+    ssh_brute_force,
+    web_attack_pattern,
+    port_scan,
+    request_flood,
+    web_path_scan,
+]
+
+
+def run_rules(events: Iterable[Event]) -> list[Alert]:
+    """Bütün kuralları çalıştırır; en ciddi uyarı en başta döner."""
+    ordered = sorted(events, key=lambda e: e.time)
+    alerts = [alert for rule in RULES for alert in rule(ordered)]
+    return sorted(alerts, key=lambda a: (SEVERITIES.index(a.severity), a.first_seen))

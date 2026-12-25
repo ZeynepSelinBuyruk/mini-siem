@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9; --surface: #fff; --ink: #191919; --muted: #666; --line: #e7e7e7; --bar: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #303030; --bar: #338ced; }
+}
+* { box-sizing: border-box; }
+body { max-width: 1040px; margin: 0 auto; padding: 32px 20px; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+h1 { margin: 0; font-size: 26px; }
+h2 { margin: 0 0 12px; font-size: 17px; }
+header p, .muted { margin: 4px 0 0; color: var(--muted); }
+code, pre { font: 13px/1.5 ui-monospace, monospace; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 24px 0; }
+.tile { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; text-decoration: none; }
+.tile:hover, .tile[aria-current] { border-color: var(--bar); }
+.tile span { display: block; color: var(--muted); font-size: 13px; }
+.tile strong { font-size: 28px; line-height: 1.2; }
+
+.dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; }
+.critical { background: #dc3c3d; }
+.high { background: #f18a59; }
+.medium { background: #fbb315; }
+.low { background: #8a8a8a; }
+
+section { margin-bottom: 20px; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.scroll { overflow-x: auto; }
+table { width: 100%; min-width: 720px; border-collapse: collapse; }
+th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-size: 13px; font-weight: 500; }
+tbody tr:last-child td { border-bottom: 0; }
+.nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }
+summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+details p { margin: 6px 0; }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.bars { margin: 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: 130px 1fr 24px; gap: 12px; align-items: center; padding: 5px 0; }
+.bars svg { width: 100%; }
+.bars rect { fill: var(--bar); }
