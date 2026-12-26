@@ -40,6 +40,13 @@ def _printable(text: str) -> str:
     return "".join(char if char.isprintable() else "?" for char in text)
 
 
+def alert_line(alert: Alert, color: bool = False) -> str:
+    label = f"{LABELS[alert.severity]:<7}"
+    if color:
+        label = f"{_COLORS[alert.severity]}{label}{_RESET}"
+    return f"{label} {alert.first_seen:%Y-%m-%d %H:%M:%S}  {alert.ip:<15}  {_printable(alert.message)}"
+
+
 def to_text(events: Sized, alerts: list[Alert], color: bool = False) -> str:
     summary = summarize(events, alerts)
     lines = [
@@ -50,10 +57,5 @@ def to_text(events: Sized, alerts: list[Alert], color: bool = False) -> str:
     if not alerts:
         lines.append("Uyarı yok.")
     for alert in alerts:
-        label = f"{LABELS[alert.severity]:<7}"
-        if color:
-            label = f"{_COLORS[alert.severity]}{label}{_RESET}"
-        lines.append(
-            f"{label} {alert.first_seen:%Y-%m-%d %H:%M:%S}  {alert.ip:<15}  {_printable(alert.message)}"
-        )
+        lines.append(alert_line(alert, color))
     return "\n".join(lines)

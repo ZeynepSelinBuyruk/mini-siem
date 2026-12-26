@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 report.json
 *.egg-info/
+canli.log

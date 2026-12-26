@@ -87,6 +87,37 @@ python -m mini_siem --ssh auth.log --web access.log --firewall ufw.log
 
 Bütün zamanlar UTC'ye çevrilir. Saat dilimi yazmayan syslog satırları UTC kabul edilir.
 
+### Canlı izleme
+
+`--follow` önce dosyadaki kayıtların raporunu yazar, sonra dosyaya eklenen satırları izler ve yeni uyarıları geldikçe gösterir. Durdurmak için `Ctrl+C`.
+
+```bash
+python -m mini_siem --ssh /var/log/auth.log --follow
+```
+
+Denemek için boş bir log aç, izlemeyi başlat ve **ikinci bir terminalden** örnek kayıtları ekle:
+
+```bash
+touch canli.log
+python -m mini_siem --ssh canli.log --year 2026 --follow
+
+# ikinci terminalde:
+cat sample_logs/auth.log >> canli.log
+```
+
+```text
+0 olay incelendi, 0 uyarı, 0 şüpheli IP
+
+Uyarı yok.
+
+Canlı izleniyor, durdurmak için Ctrl+C.
+KRİTİK  2026-12-20 14:05:00  198.51.100.23    Şifre denemelerinden sonra 'deploy' hesabına giriş yapıldı
+YÜKSEK  2026-12-20 03:12:00  203.0.113.45     40 başarısız SSH girişi, 8 farklı kullanıcı adı
+YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 farklı kullanıcı adı
+```
+
+Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo`, `--serve` ve `--json` ile birlikte kullanılamaz.
+
 ## Kurallar
 
 | Kural | Ne zaman uyarır? | Önem | MITRE ATT&CK |
@@ -107,6 +138,8 @@ log dosyaları ─→ parsers.py ─→ rules.py ─→ report.py     (terminal,
                   (Event)       (Alert)  └→ dashboard.py  (web paneli)
 ```
 
+`--follow` ile aynı zinciri [`watch.py`](mini_siem/watch.py) her yeni satır grubu için yeniden çalıştırır.
+
 Loglardaki metnin bir kısmını saldırgan yazar, bu yüzden araç loga güvenmez:
 
 - Kullanıcı adının içine sahte IP yazmak, uyarıdaki IP'yi değiştirmez.
@@ -124,7 +157,8 @@ python -m pytest
 
 ## Sınırlar
 
-- Dosyaları bir kez okur, canlı izleme yapmaz.
+- Canlı izleme yalnızca terminaldedir; web paneli açıldığı andaki kayıtları gösterir.
+- Canlı izleme son 1 saatte okunan en fazla 50.000 olayı aklında tutar; daha uzun süren saldırılar yeniden bildirilebilir.
 - IP'ye göre çalışır; çok sayıda IP'ye dağıtılmış saldırıları birleştirmez.
 - Web kalıpları yalnızca istek adresine bakar. POST gövdesi access.log'da bulunmaz.
 - Port taraması tespiti yalnızca güvenlik duvarının engellediği bağlantıları görür.
