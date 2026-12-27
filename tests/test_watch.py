@@ -24,7 +24,7 @@ def ssh(second, kind="login_failed"):
 
 
 def web(second, path):
-    return Event(START + timedelta(seconds=second), "web", "request", IP, {"path": path, "status": 200})
+    return Event(START + timedelta(seconds=second), "web", "request", IP, {"path": path, "status": 200, "agent": ""})
 
 
 @pytest.fixture

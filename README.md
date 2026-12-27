@@ -21,7 +21,7 @@ python -m mini_siem --demo
 Çıktı:
 
 ```text
-529 olay incelendi, 9 uyarı, 4 şüpheli IP
+529 olay incelendi, 10 uyarı, 4 şüpheli IP
 
 KRİTİK  2026-12-20 14:05:00  198.51.100.23    Şifre denemelerinden sonra 'deploy' hesabına giriş yapıldı
 YÜKSEK  2026-12-20 03:12:00  203.0.113.45     40 başarısız SSH girişi, 8 farklı kullanıcı adı
@@ -32,6 +32,7 @@ YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 fa
 ORTA    2026-12-20 02:58:00  203.0.113.45     26 farklı port denendi
 ORTA    2026-12-20 16:40:00  203.0.113.99     150 yoğun web isteği
 DÜŞÜK   2026-12-20 09:30:00  198.51.100.77    20 farklı sayfa arandı (404)
+DÜŞÜK   2026-12-20 09:30:00  198.51.100.77    24 istekte tarama aracı: gobuster, sqlmap
 ```
 
 Bu çıktıda bir saldırı hikâyesi okunabiliyor: `198.51.100.23`, `deploy` hesabına 12 kez yanlış şifre denemiş ve sonunda girmiş. İlk bakılması gereken uyarı bu olduğu için en üstte.
@@ -128,6 +129,7 @@ Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz
 | `port_scan` | Aynı IP 1 dakikada 10 farklı porta bağlanmayı denerse | Orta | [T1046](https://attack.mitre.org/techniques/T1046/) |
 | `request_flood` | Aynı IP 1 dakikada 100 istek gönderirse | Orta | [T1499](https://attack.mitre.org/techniques/T1499/) |
 | `web_path_scan` | Aynı IP 1 dakikada 15 farklı olmayan sayfa ararsa | Düşük | [T1595](https://attack.mitre.org/techniques/T1595/) |
+| `web_scanner_agent` | İstek sqlmap, nikto, gobuster gibi bir tarama aracının User-Agent'ıyla gelirse | Düşük | [T1595](https://attack.mitre.org/techniques/T1595/) |
 
 Süreye bağlı kurallar kayan zaman penceresi kullanır. Uzun süren tek bir saldırı yüzlerce değil, tek uyarı üretir. Eşikler [`rules.py`](mini_siem/rules.py) dosyasının başındadır.
 
@@ -161,6 +163,7 @@ python -m pytest
 - Canlı izleme son 1 saatte okunan en fazla 50.000 olayı aklında tutar; daha uzun süren saldırılar yeniden bildirilebilir.
 - IP'ye göre çalışır; çok sayıda IP'ye dağıtılmış saldırıları birleştirmez.
 - Web kalıpları yalnızca istek adresine bakar. POST gövdesi access.log'da bulunmaz.
+- Tarama aracı kuralı User-Agent başlığına güvenir. Saldırgan bu başlığı kolayca değiştirebilir, yani uyarı çıkmaması tarama olmadığı anlamına gelmez.
 - Port taraması tespiti yalnızca güvenlik duvarının engellediği bağlantıları görür.
 
 ## Yasal uyarı

@@ -42,6 +42,17 @@ ATTACK_PATTERNS = {
     "XSS": re.compile(r"<script\b|\bonerror\s*=|javascript:", re.I),
 }
 
+# Kendini User-Agent başlığında açıkça tanıtan tarama araçları. curl veya
+# python-requests gibi genel amaçlı istemciler masum işlerde de kullanıldığı için yok.
+SCANNER_AGENTS = {
+    "ffuf": re.compile(r"\bfuzz faster u fool\b", re.I),  # ffuf kendini böyle tanıtır.
+    **{
+        name: re.compile(rf"\b{name}\b", re.I)
+        for name in ("sqlmap", "nikto", "nmap", "gobuster", "feroxbuster", "dirbuster", "wfuzz", "wpscan", "nuclei",
+                     "masscan", "zgrab")
+    },
+}
+
 
 def _by_ip(events: Iterable[Event]) -> dict[str, list[Event]]:
     groups: dict[str, list[Event]] = defaultdict(list)
@@ -194,6 +205,30 @@ def web_attack_pattern(events: list[Event]) -> list[Alert]:
     ]
 
 
+def web_scanner_agent(events: list[Event]) -> list[Alert]:
+    """İstek, bilinen bir tarama aracının User-Agent'ıyla geliyor."""
+    hits: dict[str, list[Event]] = defaultdict(list)
+    tools: dict[str, set[str]] = defaultdict(set)
+    for event in events:
+        if event.source != "web":
+            continue
+        for name, pattern in SCANNER_AGENTS.items():
+            if pattern.search(event.details["agent"]):
+                hits[event.ip].append(event)
+                tools[event.ip].add(name)
+                break
+    return [
+        _alert(
+            "web_scanner_agent",
+            "low",
+            matched,
+            f"{len(matched)} istekte tarama aracı: {', '.join(sorted(tools[ip]))}",
+            {"tools": sorted(tools[ip]), "agents": sorted({e.details["agent"] for e in matched})[:5]},
+        )
+        for ip, matched in hits.items()
+    ]
+
+
 RULES = [
     ssh_login_after_brute_force,
     ssh_brute_force,
@@ -201,6 +236,7 @@ RULES = [
     port_scan,
     request_flood,
     web_path_scan,
+    web_scanner_agent,
 ]
 
 

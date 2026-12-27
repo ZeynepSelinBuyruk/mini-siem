@@ -11,8 +11,9 @@ def ssh(second, kind="login_failed", ip=IP):
     return Event(START + timedelta(seconds=second), "ssh", kind, ip, {"user": "root", "method": "password"})
 
 
-def web(second, path="/", status=200):
-    return Event(START + timedelta(seconds=second), "web", "request", IP, {"path": path, "status": status})
+def web(second, path="/", status=200, agent="Mozilla/5.0"):
+    details = {"path": path, "status": status, "agent": agent}
+    return Event(START + timedelta(seconds=second), "web", "request", IP, details)
 
 
 def blocked(second, port):
@@ -75,3 +76,20 @@ def test_attack_patterns_see_through_encoding():
     for path in ("/?id=1+UNION+SELECT+1", "/?f=%252e%252e%252fetc", "/?q=%3Cscript%3E"):
         assert names([web(0, path)]) == ["web_attack_pattern"], path
     assert names([web(0, "/student-union/select-courses"), web(1, "/ara?q=javascript")]) == []
+
+
+def test_scanner_agents_become_one_alert_per_ip():
+    agents = [
+        "sqlmap/1.9#stable (https://sqlmap.org)",
+        "Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)",
+        "Fuzz Faster U Fool v2.1.0",
+        "SQLMAP/1.9",
+    ]
+    [alert] = rules.run_rules([web(i, agent=agent) for i, agent in enumerate(agents)])
+    assert (alert.rule, alert.severity, alert.count) == ("web_scanner_agent", "low", 4)
+    assert alert.evidence["tools"] == ["ffuf", "nmap", "sqlmap"]
+
+
+def test_ordinary_agents_are_not_scanners():
+    agents = ["", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", "curl/8.5", "python-requests/2.32", "Nmapper/1.0"]
+    assert names([web(i, agent=agent) for i, agent in enumerate(agents)]) == []

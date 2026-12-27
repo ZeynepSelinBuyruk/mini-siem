@@ -16,9 +16,9 @@ def alert(message, severity="high"):
 def test_demo_finds_every_planted_attack(tmp_path, capsys):
     report = tmp_path / "report.json"
     assert main(["--demo", "--json", str(report)]) == 0
-    assert "9 uyarı" in capsys.readouterr().out
+    assert "10 uyarı" in capsys.readouterr().out
     data = json.loads(report.read_text(encoding="utf-8"))
-    assert data["summary"]["by_severity"] == {"critical": 1, "high": 5, "medium": 2, "low": 1}
+    assert data["summary"]["by_severity"] == {"critical": 1, "high": 5, "medium": 2, "low": 2}
     assert not any(a["ip"].startswith("192.0.2.") for a in data["alerts"])  # Normal kullanıcılar temiz.
 
 
