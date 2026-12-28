@@ -4,14 +4,22 @@ import argparse
 import sys
 from pathlib import Path
 
-from .models import Event
+from .models import Alert, Event
 from .parsers import read_log
 from .report import alert_line, to_json, to_text
 from .rules import run_rules
+from .trust import Network, parse_network, split_trusted
 from .watch import LogTail, Watcher, follow
 
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample_logs"
 SAMPLE_YEAR = 2026  # Örnek syslog satırlarında yıl yazmaz.
+
+
+def network_argument(text: str) -> Network:
+    try:
+        return parse_network(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"geçersiz IP veya ağ: {text}") from None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,6 +31,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--firewall", metavar="DOSYA", action="append", default=[], help="UFW güvenlik duvarı logu")
     parser.add_argument("--demo", action="store_true", help="sample_logs klasöründeki örnek logları kullan")
     parser.add_argument("--year", type=int, help="yıl yazmayan syslog satırlarının yılı (varsayılan: bu yıl)")
+    parser.add_argument(
+        "--trust",
+        metavar="IP",
+        action="append",
+        default=[],
+        type=network_argument,
+        help="bu IP'nin veya ağın (192.0.2.0/24) kritik olmayan uyarılarını gizle",
+    )
     parser.add_argument("--json", metavar="DOSYA", help="raporu JSON olarak da kaydet")
     parser.add_argument("--follow", action="store_true", help="logları canlı izle, yeni uyarıları anında yaz")
     parser.add_argument("--serve", action="store_true", help="web panelini aç")
@@ -49,6 +65,14 @@ def load_events(args: argparse.Namespace) -> list[Event]:
     return events
 
 
+def find_alerts(events: list[Event], trusted: list[Network]) -> list[Alert]:
+    alerts, hidden = split_trusted(run_rules(events), trusted)
+    if hidden:
+        # Sessizce gizlemeyiz: fazla geniş bir ağ yazıldıysa fark edilsin.
+        print(f"Not: güvenilen IP'lerden gelen {hidden} uyarı gizlendi.", file=sys.stderr)
+    return alerts
+
+
 def watch_logs(args: argparse.Namespace) -> None:
     """Önce mevcut kayıtların raporunu, sonra yeni uyarıları yazar."""
     color = sys.stdout.isatty()
@@ -59,10 +83,11 @@ def watch_logs(args: argparse.Namespace) -> None:
         events = [event for tail in tails for event in tail.poll()]
         watcher = Watcher()
         watcher.feed(events)  # Rapordaki uyarılar bir daha bildirilmez.
-        print(to_text(events, run_rules(events), color))
+        print(to_text(events, find_alerts(events, args.trust), color))
         print("\nCanlı izleniyor, durdurmak için Ctrl+C.", flush=True)
         for alert in follow(tails, watcher):
-            print(alert_line(alert, color), flush=True)
+            if split_trusted([alert], args.trust)[0]:
+                print(alert_line(alert, color), flush=True)
     except KeyboardInterrupt:
         print("\nİzleme durduruldu.")
     finally:
@@ -84,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
             watch_logs(args)
             return 0
         events = load_events(args)
-        alerts = run_rules(events)
+        alerts = find_alerts(events, args.trust)
         print(to_text(events, alerts, color=sys.stdout.isatty()))
         if args.json:
             Path(args.json).write_text(to_json(events, alerts) + "\n", encoding="utf-8")

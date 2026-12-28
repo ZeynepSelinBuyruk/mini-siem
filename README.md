@@ -88,6 +88,24 @@ python -m mini_siem --ssh auth.log --web access.log --firewall ufw.log
 
 Bütün zamanlar UTC'ye çevrilir. Saat dilimi yazmayan syslog satırları UTC kabul edilir.
 
+### Güvenilen IP'ler
+
+Kendi zafiyet tarayıcın veya izleme sunucun da kurallara takılır. `--trust` bu adreslerin uyarılarını gizler; tek IP veya ağ alır ve birden çok kez verilebilir:
+
+```bash
+python -m mini_siem --demo --trust 198.51.100.77 --trust 203.0.113.0/24
+```
+
+```text
+Not: güvenilen IP'lerden gelen 8 uyarı gizlendi.
+529 olay incelendi, 2 uyarı, 1 şüpheli IP
+
+KRİTİK  2026-12-20 14:05:00  198.51.100.23    Şifre denemelerinden sonra 'deploy' hesabına giriş yapıldı
+YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 farklı kullanıcı adı
+```
+
+Kaç uyarının gizlendiği raporla birlikte yazılır. Kritik uyarılar ise hiç gizlenmez, çünkü güvenilen bir makine de ele geçirilebilir. Canlı izlemede yalnızca ilk raporda gizlenenler sayılır.
+
 ### Canlı izleme
 
 `--follow` önce dosyadaki kayıtların raporunu yazar, sonra dosyaya eklenen satırları izler ve yeni uyarıları geldikçe gösterir. Durdurmak için `Ctrl+C`.
