@@ -32,17 +32,33 @@ def test_terminal_output_strips_control_characters():
 
 
 def test_dashboard_escapes_log_content():
-    page = create_app([], [alert("<script>alert(1)</script>")]).test_client().get("/")
+    page = create_app(lambda: ([], [alert("<script>alert(1)</script>")])).test_client().get("/")
     assert page.status_code == 200
     assert b"<script" not in page.data
 
 
 def test_dashboard_filters_by_severity():
-    client = create_app([], [alert("birinci"), alert("ikinci", "low")]).test_client()
+    client = create_app(lambda: ([], [alert("birinci"), alert("ikinci", "low")])).test_client()
     page = client.get("/?severity=low").text
     assert "ikinci" in page and "birinci" not in page
 
 
 def test_dashboard_rejects_foreign_host():
-    client = create_app([], []).test_client()
+    client = create_app(lambda: ([], [])).test_client()
     assert client.get("/", headers={"Host": "kotu.example"}).status_code == 400
+
+
+def test_live_dashboard_shows_new_alerts():
+    alerts = [alert("birinci")]
+    client = create_app(lambda: ([], alerts), live=True).test_client()
+    assert "ikinci" not in client.get("/").text
+    alerts = [alert("birinci"), alert("ikinci")]
+    assert "ikinci" in client.get("/").text
+    assert len(client.get("/api/alerts").json["alerts"]) == 2
+
+
+def test_only_live_dashboard_allows_its_own_script():
+    static = create_app(lambda: ([], [])).test_client().get("/")
+    live = create_app(lambda: ([], []), live=True).test_client().get("/")
+    assert "live.js" not in static.text and "script-src" not in static.headers["Content-Security-Policy"]
+    assert "live.js" in live.text and live.headers["Content-Security-Policy"].endswith("script-src 'self'")

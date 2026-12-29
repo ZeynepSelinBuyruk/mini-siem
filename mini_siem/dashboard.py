@@ -1,6 +1,7 @@
 """Uyarıları tarayıcıda gösteren küçük Flask paneli."""
 
 from collections import Counter
+from collections.abc import Callable
 
 from flask import Flask, Response, render_template, request
 
@@ -8,19 +9,24 @@ from .models import SEVERITIES, Alert, Event
 from .report import LABELS, summarize, to_json
 
 
-def create_app(events: list[Event], alerts: list[Alert]) -> Flask:
+def create_app(report: Callable[[], tuple[list[Event], list[Alert]]], live: bool = False) -> Flask:
+    """`report` her istekte çağrılır ve o anki olaylarla uyarıları döndürür.
+
+    `live` açıksa sayfa kendini düzenli olarak yeniler.
+    """
     app = Flask(__name__)
     # Başka bir sitenin, alan adını 127.0.0.1'e yönlendirip paneli okumasını
     # (DNS rebinding) engeller.
     app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"]
-    summary = summarize(events, alerts)
-    top_ips = Counter(alert.ip for alert in alerts).most_common(5)
+    policy = "default-src 'none'; style-src 'self'; img-src 'self'"
+    if live:
+        policy += "; script-src 'self'"  # Yalnızca static/live.js; sayfa içi script yine engellenir.
 
     @app.after_request
     def security_headers(response: Response) -> Response:
         # Loglardaki metni saldırgan yazar. Jinja onu zaten kaçışlar (escape);
         # CSP de bir şey gözden kaçarsa script çalışmasını engeller.
-        response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'self'; img-src 'self'"
+        response.headers["Content-Security-Policy"] = policy
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
@@ -29,17 +35,19 @@ def create_app(events: list[Event], alerts: list[Alert]) -> Flask:
         selected = request.args.get("severity")
         if selected not in SEVERITIES:
             selected = None
+        events, alerts = report()
         return render_template(
             "index.html",
             alerts=[a for a in alerts if selected in (None, a.severity)],
-            summary=summary,
-            top_ips=top_ips,
+            summary=summarize(events, alerts),
+            top_ips=Counter(alert.ip for alert in alerts).most_common(5),
             labels=LABELS,
             selected=selected,
+            live=live,
         )
 
     @app.get("/api/alerts")
     def api_alerts() -> Response:
-        return Response(to_json(events, alerts), mimetype="application/json")
+        return Response(to_json(*report()), mimetype="application/json")
 
     return app

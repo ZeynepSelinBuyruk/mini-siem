@@ -69,6 +69,9 @@ class Watcher:
         # farklı olabilir ve biri diğerinin olaylarını erkenden düşürmemeli.
         self._recent: deque[tuple[float, Event]] = deque(maxlen=KEEP_EVENTS)
         self._reported: dict[tuple, datetime] = {}
+        # Son durum (olaylar, uyarılar). Panel bunu başka bir thread'den okur; bu yüzden
+        # listeler yerinde değiştirilmez, ikisi birlikte yenisiyle değiştirilir.
+        self.latest: tuple[list[Event], list[Alert]] = ([], [])
 
     def feed(self, events: list[Event], now: float | None = None) -> list[Alert]:
         """Yeni olayları ekler, daha önce bildirilmemiş uyarıları döndürür."""
@@ -79,9 +82,13 @@ class Watcher:
             self._recent.popleft()
         self._recent.extend((now, event) for event in events)
 
+        kept = [event for _, event in self._recent]
+        alerts = run_rules(kept)
+        self.latest = (kept, alerts)
+
         fresh: list[Alert] = []
         current: dict[tuple, datetime] = {}
-        for alert in run_rules(event for _, event in self._recent):
+        for alert in alerts:
             key = (alert.rule, alert.ip, alert.evidence.get("attack"))
             last = current.get(key, self._reported.get(key))
             # Bildirilen saldırı bitmeden başlayan uyarı, onun devamıdır.

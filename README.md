@@ -135,7 +135,15 @@ YÜKSEK  2026-12-20 03:12:00  203.0.113.45     40 başarısız SSH girişi, 8 fa
 YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 farklı kullanıcı adı
 ```
 
-Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo`, `--serve` ve `--json` ile birlikte kullanılamaz.
+Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo` ve `--json` ile birlikte kullanılamaz.
+
+Aynı izlemeyi web panelinde görmek için `--serve` ekle:
+
+```bash
+python -m mini_siem --ssh /var/log/auth.log --follow --serve
+```
+
+Panel 5 saniyede bir yenilenir; bir "Kanıt" bölümü açıkken okuman bölünmesin diye bekler. Yeni uyarılar terminale de yazılmaya devam eder.
 
 ## Kurallar
 
@@ -177,8 +185,7 @@ python -m pytest
 
 ## Sınırlar
 
-- Canlı izleme yalnızca terminaldedir; web paneli açıldığı andaki kayıtları gösterir.
-- Canlı izleme son 1 saatte okunan en fazla 50.000 olayı aklında tutar; daha uzun süren saldırılar yeniden bildirilebilir.
+- Canlı izleme son 1 saatte okunan en fazla 50.000 olayı aklında tutar; daha eski uyarılar canlı panelden düşer, daha uzun süren saldırılar yeniden bildirilebilir.
 - IP'ye göre çalışır; çok sayıda IP'ye dağıtılmış saldırıları birleştirmez.
 - Web kalıpları yalnızca istek adresine bakar. POST gövdesi access.log'da bulunmaz.
 - Tarama aracı kuralı User-Agent başlığına güvenir. Saldırgan bu başlığı kolayca değiştirebilir, yani uyarı çıkmaması tarama olmadığı anlamına gelmez.

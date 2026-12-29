@@ -1,3 +1,6 @@
+import json
+import re
+import urllib.request
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -124,3 +127,23 @@ def test_follow_prints_new_alerts(log, monkeypatch, capsys):
 def test_follow_rejects_demo():
     with pytest.raises(SystemExit):
         cli.main(["--demo", "--follow"])
+
+
+def test_follow_with_dashboard_serves_current_alerts(log, monkeypatch, capsys):
+    pages = []
+
+    def fake_sleep(_):
+        # İlk beklemede loga satır ekler, ikincisinde paneli okuyup Ctrl+C'ye basılmış gibi yapar.
+        if not pages:
+            pages.append(None)
+            append(log, "".join(line(i) for i in range(1, 5)))
+            return
+        address = re.search(r"http://\S+", capsys.readouterr().out)[0]
+        with urllib.request.urlopen(f"{address}/api/alerts") as response:
+            pages.append(json.load(response))
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("mini_siem.watch.time.sleep", fake_sleep)
+    assert cli.main(["--ssh", str(log), "--year", "2026", "--follow", "--serve", "--port", "0"]) == 0
+    assert [a["rule"] for a in pages[1]["alerts"]] == ["ssh_brute_force"]
+    assert pages[1]["summary"]["events"] == 5

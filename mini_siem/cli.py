@@ -1,7 +1,9 @@
 """Komut satırı arayüzü: `python -m mini_siem`."""
 
 import argparse
+import logging
 import sys
+import threading
 from pathlib import Path
 
 from .models import Alert, Event
@@ -73,6 +75,23 @@ def find_alerts(events: list[Event], trusted: list[Network]) -> list[Alert]:
     return alerts
 
 
+def start_live_dashboard(watcher: Watcher, args: argparse.Namespace) -> None:
+    """Paneli arka planda açar; ana thread logları izlemeye devam eder."""
+    from werkzeug.serving import make_server
+
+    from .dashboard import create_app
+
+    def report() -> tuple[list[Event], list[Alert]]:
+        events, alerts = watcher.latest
+        return events, split_trusted(alerts, args.trust)[0]
+
+    # Sayfa sürekli yenilendiği için istek kayıtları terminaldeki uyarıları boğardı.
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    server = make_server("127.0.0.1", args.port, create_app(report, live=True), threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print(f"\nPanel: http://127.0.0.1:{server.server_port}")
+
+
 def watch_logs(args: argparse.Namespace) -> None:
     """Önce mevcut kayıtların raporunu, sonra yeni uyarıları yazar."""
     color = sys.stdout.isatty()
@@ -84,6 +103,8 @@ def watch_logs(args: argparse.Namespace) -> None:
         watcher = Watcher()
         watcher.feed(events)  # Rapordaki uyarılar bir daha bildirilmez.
         print(to_text(events, find_alerts(events, args.trust), color))
+        if args.serve:
+            start_live_dashboard(watcher, args)
         print("\nCanlı izleniyor, durdurmak için Ctrl+C.", flush=True)
         for alert in follow(tails, watcher):
             if split_trusted([alert], args.trust)[0]:
@@ -101,8 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.demo or args.ssh or args.web or args.firewall):
         parser.error("en az bir log dosyası verin veya --demo kullanın")
 
-    if args.follow and (args.demo or args.serve or args.json):
-        parser.error("--follow; --demo, --serve ve --json ile birlikte kullanılamaz")
+    if args.follow and (args.demo or args.json):
+        parser.error("--follow; --demo ve --json ile birlikte kullanılamaz")
 
     try:
         if args.follow:
@@ -122,5 +143,5 @@ def main(argv: list[str] | None = None) -> int:
         from .dashboard import create_app
 
         # Yalnızca bu bilgisayardan erişilebilir: panelde giriş ekranı yok.
-        create_app(events, alerts).run(host="127.0.0.1", port=args.port)
+        create_app(lambda: (events, alerts)).run(host="127.0.0.1", port=args.port)
     return 0

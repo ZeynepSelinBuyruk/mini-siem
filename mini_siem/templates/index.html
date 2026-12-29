@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mini SIEM</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if live %}<script src="{{ url_for('static', filename='live.js') }}" defer></script>{% endif %}
 </head>
 <body>
   <header>
     <h1>Mini SIEM</h1>
-    <p>{{ summary.events }} olay incelendi, {{ summary.suspicious_ips }} şüpheli IP bulundu. Zamanlar UTC.</p>
+    <p>{{ summary.events }} olay incelendi, {{ summary.suspicious_ips }} şüpheli IP bulundu. Zamanlar UTC.{% if live %} Canlı izleniyor.{% endif %}</p>
   </header>
 
   <nav class="tiles" aria-label="Önem derecesine göre süz">
