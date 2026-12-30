@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .models import Alert, Event
-from .parsers import PARSERS
+from .parsers import PARSERS, is_gzip
 from .rules import run_rules
 
 POLL_SECONDS = 1.0
@@ -27,6 +27,9 @@ class LogTail:
         self.path, self.source, self.year = path, source, year
         self._partial = b""
         self._handle = open(path, "rb")
+        if is_gzip(self._handle):
+            self._handle.close()
+            raise OSError(f"{path}: sıkıştırılmış dosya canlı izlenemez, --follow olmadan okuyun")
 
     def poll(self) -> list[Event]:
         # Dosya yerinde boşaltıldıysa (copytruncate) baştan başlarız.

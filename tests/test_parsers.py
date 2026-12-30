@@ -1,8 +1,9 @@
+import gzip
 from datetime import datetime, timezone
 
 import pytest
 
-from mini_siem.parsers import parse_firewall, parse_ssh, parse_web
+from mini_siem.parsers import parse_firewall, parse_ssh, parse_web, read_log
 
 PREFIX = "Dec 20 10:15:01 lab sshd[123]: "
 
@@ -66,3 +67,27 @@ def test_firewall_block():
 @pytest.mark.parametrize("line", ["", "bozuk satır", PREFIX + "Failed password for root from ev port 1 ssh2"])
 def test_unknown_lines_are_skipped(parser, line):
     assert parser(line, 2026) == []
+
+
+LOGIN = PREFIX + "Failed password for root from 203.0.113.5 port 1 ssh2\n"
+
+
+@pytest.mark.parametrize("name", ["auth.log.2.gz", "auth.log-20261220"])
+def test_compressed_log_reads_like_plain_log(tmp_path, name):
+    plain, packed = tmp_path / "auth.log", tmp_path / name
+    plain.write_text(LOGIN * 3, encoding="utf-8")
+    packed.write_bytes(gzip.compress((LOGIN * 3).encode()))
+    assert read_log(packed, "ssh", 2026) == read_log(plain, "ssh", 2026) != []
+
+
+def test_damaged_archive_is_reported(tmp_path):
+    data = gzip.compress((LOGIN * 3).encode())
+    damaged = {
+        "yarim.gz": data[:-12],
+        "bozuk.gz": data[:10] + b"\xff" * 20,
+        "crc.gz": data[:-8] + bytes(8),
+    }
+    for name, content in damaged.items():
+        (tmp_path / name).write_bytes(content)
+        with pytest.raises(OSError, match=f"{name}: gzip arşivi bozuk"):
+            read_log(tmp_path / name, "ssh", 2026)

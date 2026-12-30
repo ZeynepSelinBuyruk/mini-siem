@@ -1,3 +1,4 @@
+import gzip
 import json
 import re
 import urllib.request
@@ -147,3 +148,10 @@ def test_follow_with_dashboard_serves_current_alerts(log, monkeypatch, capsys):
     assert cli.main(["--ssh", str(log), "--year", "2026", "--follow", "--serve", "--port", "0"]) == 0
     assert [a["rule"] for a in pages[1]["alerts"]] == ["ssh_brute_force"]
     assert pages[1]["summary"]["events"] == 5
+
+
+def test_follow_rejects_compressed_log(tmp_path, capsys):
+    path = tmp_path / "auth.log.2.gz"
+    path.write_bytes(gzip.compress(line(0).encode()))
+    assert cli.main(["--ssh", str(path), "--follow"]) == 1
+    assert "canlı izlenemez" in capsys.readouterr().err

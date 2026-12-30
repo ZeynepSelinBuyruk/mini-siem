@@ -86,6 +86,12 @@ python -m mini_siem --ssh auth.log --web access.log --firewall ufw.log
 | `--web` | Apache/Nginx "combined" biçimi (`access.log`) |
 | `--firewall` | UFW engelleme kayıtları (`/var/log/ufw.log`) |
 
+Logrotate'in sıkıştırdığı eski loglar açmaya gerek kalmadan okunur:
+
+```bash
+python -m mini_siem --ssh /var/log/auth.log --ssh /var/log/auth.log.2.gz
+```
+
 Bütün zamanlar UTC'ye çevrilir. Saat dilimi yazmayan syslog satırları UTC kabul edilir.
 
 ### Güvenilen IP'ler
@@ -135,7 +141,7 @@ YÜKSEK  2026-12-20 03:12:00  203.0.113.45     40 başarısız SSH girişi, 8 fa
 YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 farklı kullanıcı adı
 ```
 
-Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo` ve `--json` ile birlikte kullanılamaz.
+Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo` ve `--json` ile birlikte kullanılamaz, `.gz` dosyalarını izlemez.
 
 Aynı izlemeyi web panelinde görmek için `--serve` ekle:
 

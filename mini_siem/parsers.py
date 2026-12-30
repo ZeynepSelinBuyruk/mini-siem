@@ -7,8 +7,11 @@ Bütün zamanlar UTC'ye çevrilir. Saat dilimi yazmayan satırlar
 (klasik syslog biçimi) UTC kabul edilir.
 """
 
+import gzip
 import re
+import zlib
 from datetime import datetime, timedelta, timezone
+from io import BufferedReader, TextIOWrapper
 from ipaddress import ip_address
 from pathlib import Path
 
@@ -140,11 +143,24 @@ def parse_firewall(line: str, year: int | None = None) -> list[Event]:
 PARSERS = {"ssh": parse_ssh, "web": parse_web, "firewall": parse_firewall}
 
 
+def is_gzip(handle: BufferedReader) -> bool:
+    """Dosya adına değil, ilk iki bayta bakar: arşivin adı her zaman .gz ile bitmez.
+
+    Baytları tüketmez; böylece geri sarılamayan girdiler de (/dev/stdin gibi) okunabilir.
+    """
+    return handle.peek(2)[:2] == b"\x1f\x8b"
+
+
 def read_log(path: str | Path, source: str, year: int | None = None) -> list[Event]:
-    """Bir log dosyasını baştan sona okur."""
+    """Bir log dosyasını baştan sona okur. logrotate'in sıkıştırdığı .gz dosyalarını da açar."""
     parser = PARSERS[source]
     events: list[Event] = []
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        for line in handle:
-            events.extend(parser(line.rstrip("\r\n"), year))
+    try:
+        with open(path, "rb") as raw:
+            data = gzip.GzipFile(fileobj=raw) if is_gzip(raw) else raw
+            with TextIOWrapper(data, encoding="utf-8", errors="replace") as lines:
+                for line in lines:
+                    events.extend(parser(line.rstrip("\r\n"), year))
+    except (EOFError, zlib.error, gzip.BadGzipFile) as error:
+        raise OSError(f"{path}: gzip arşivi bozuk veya yarım") from error
     return events
