@@ -55,3 +55,14 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .timeline .low { --mark: #8a8a8a; }
 .timeline g { background: none; fill: var(--mark); stroke: var(--mark); }
 .axis div { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Telefonda her uyarı alt alta yazılır; yoksa "Ne oldu?" sütunu ekranın dışında kalıyordu. */
+@media (max-width: 600px) {
+  table { min-width: 0; }
+  thead { display: none; }
+  tbody tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child { border-bottom: 0; }
+  td { display: block; padding: 2px 0; border-bottom: 0; }
+  .axis span:nth-child(2):not(:last-child) { display: none; }
+  .axis div span:last-child { text-align: right; }
+}
