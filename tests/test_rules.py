@@ -93,3 +93,22 @@ def test_scanner_agents_become_one_alert_per_ip():
 def test_ordinary_agents_are_not_scanners():
     agents = ["", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", "curl/8.5", "python-requests/2.32", "Nmapper/1.0"]
     assert names([web(i, agent=agent) for i, agent in enumerate(agents)]) == []
+
+
+def test_served_sensitive_files_are_reported():
+    paths = ["/.env", "/.env.production?x=1", "/%2Egit/config", "/.ssh/id_rsa", "/wp-config.php.bak", "/yedek/db.sql.gz"]
+    for path in paths:
+        [alert] = rules.run_rules([web(0, path)])
+        assert (alert.rule, alert.severity) == ("web_sensitive_file", "high"), path
+    assert names([web(0, "/db.sql", 206)]) == ["web_sensitive_file"]
+
+
+def test_blocked_or_harmless_files_are_not_leaks():
+    assert names([web(0, "/.env", 404), web(1, "/.git/config", 403), web(2, "/db.sql", 301)]) == []
+    harmless = ["/.env.example", "/environment", "/blog/.github/x", "/sql", "/ara?q=/.env", "/wp-config.php", "/id_rsa.pub"]
+    assert names([web(i, path) for i, path in enumerate(harmless)]) == []
+
+
+def test_dumping_a_git_repo_is_one_alert():
+    [alert] = rules.run_rules([web(i, f"/.git/objects/{i}") for i in range(50)])
+    assert alert.count == 50 and len(alert.evidence["paths"]) == 10

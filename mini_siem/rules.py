@@ -11,7 +11,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Hashable, Iterable
 from datetime import timedelta
-from urllib.parse import unquote_plus
+from urllib.parse import unquote, unquote_plus
 
 from .models import SEVERITIES, Alert, Event
 
@@ -40,6 +40,16 @@ ATTACK_PATTERNS = {
     ),
     "Path traversal": re.compile(r"\.\./|\.\.\\|/etc/passwd", re.I),
     "XSS": re.compile(r"<script\b|\bonerror\s*=|javascript:", re.I),
+}
+
+# Web'den asla indirilememesi gereken dosyalar. ".env.example" gibi şablonlar gizli bilgi taşımaz.
+SENSITIVE_FILES = {
+    "ayar dosyası (.env)": re.compile(r"/\.env(?:\.(?!example$|sample$|template$|dist$)[\w.-]+)?$", re.I),
+    "Git deposu (.git)": re.compile(r"/\.git/.", re.I),
+    "anahtar veya parola dosyası": re.compile(
+        r"/\.aws/credentials$|/id_(?:rsa|ecdsa|ed25519)$|/\.htpasswd$|/wp-config\.php(?:~|\.\w+)$", re.I
+    ),
+    "veritabanı yedeği": re.compile(r"\.sql(?:\.(?:gz|zip|bz2|xz))?$", re.I),
 }
 
 # Kendini User-Agent başlığında açıkça tanıtan tarama araçları. curl veya
@@ -205,6 +215,30 @@ def web_attack_pattern(events: list[Event]) -> list[Alert]:
     ]
 
 
+def web_sensitive_file(events: list[Event]) -> list[Alert]:
+    """Gizli kalması gereken bir dosya istendi ve sunucu onu gerçekten verdi."""
+    hits: dict[tuple[str, str], list[Event]] = defaultdict(list)
+    for event in events:
+        # 404 veya 403 yalnızca denemedir; 200 ve 206 (parça parça indirme) sızıntıdır.
+        if event.source != "web" or event.details["status"] not in (200, 206):
+            continue
+        path = unquote(event.details["path"].partition("?")[0])
+        for name, pattern in SENSITIVE_FILES.items():
+            if pattern.search(path):
+                hits[event.ip, name].append(event)
+                break
+    return [
+        _alert(
+            "web_sensitive_file",
+            "high",
+            matched,
+            f"Sunucu hassas dosya verdi: {name}",
+            {"file_type": name, "paths": sorted({e.details["path"] for e in matched})[:10]},
+        )
+        for (_, name), matched in hits.items()
+    ]
+
+
 def web_scanner_agent(events: list[Event]) -> list[Alert]:
     """İstek, bilinen bir tarama aracının User-Agent'ıyla geliyor."""
     hits: dict[str, list[Event]] = defaultdict(list)
@@ -233,6 +267,7 @@ RULES = [
     ssh_login_after_brute_force,
     ssh_brute_force,
     web_attack_pattern,
+    web_sensitive_file,
     port_scan,
     request_flood,
     web_path_scan,

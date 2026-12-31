@@ -92,7 +92,7 @@ class Watcher:
         fresh: list[Alert] = []
         current: dict[tuple, datetime] = {}
         for alert in alerts:
-            key = (alert.rule, alert.ip, alert.evidence.get("attack"))
+            key = (alert.rule, alert.ip, alert.evidence.get("attack"), alert.evidence.get("file_type"))
             last = current.get(key, self._reported.get(key))
             # Bildirilen saldırı bitmeden başlayan uyarı, onun devamıdır.
             if last is None or alert.first_seen > last:

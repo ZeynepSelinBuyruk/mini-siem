@@ -155,3 +155,10 @@ def test_follow_rejects_compressed_log(tmp_path, capsys):
     path.write_bytes(gzip.compress(line(0).encode()))
     assert cli.main(["--ssh", str(path), "--follow"]) == 1
     assert "canlı izlenemez" in capsys.readouterr().err
+
+
+def test_each_kind_of_leaked_file_is_reported():
+    watcher = Watcher()
+    assert len(watcher.feed([web(0, "/.env")])) == 1
+    assert len(watcher.feed([web(0, "/db.sql")])) == 1
+    assert watcher.feed([web(1, "/.env")]) == []

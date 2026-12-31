@@ -158,10 +158,24 @@ Panel 5 saniyede bir yenilenir; bir "Kanıt" bölümü açıkken okuman bölünm
 | `ssh_login_after_brute_force` | Şifre denemelerinden sonraki 10 dakika içinde aynı IP giriş yaparsa | Kritik | [T1078](https://attack.mitre.org/techniques/T1078/) |
 | `ssh_brute_force` | Aynı IP 2 dakikada 5 başarısız giriş yaparsa | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
 | `web_attack_pattern` | Adreste SQL injection, path traversal veya XSS kalıbı varsa | Yüksek | [T1190](https://attack.mitre.org/techniques/T1190/) |
+| `web_sensitive_file` | Sunucu `.env`, `.git/`, SSH anahtarı veya `.sql` yedeği gibi bir dosyayı verirse (200/206) | Yüksek | [T1552.001](https://attack.mitre.org/techniques/T1552/001/) |
 | `port_scan` | Aynı IP 1 dakikada 10 farklı porta bağlanmayı denerse | Orta | [T1046](https://attack.mitre.org/techniques/T1046/) |
 | `request_flood` | Aynı IP 1 dakikada 100 istek gönderirse | Orta | [T1499](https://attack.mitre.org/techniques/T1499/) |
 | `web_path_scan` | Aynı IP 1 dakikada 15 farklı olmayan sayfa ararsa | Düşük | [T1595](https://attack.mitre.org/techniques/T1595/) |
 | `web_scanner_agent` | İstek sqlmap, nikto, gobuster gibi bir tarama aracının User-Agent'ıyla gelirse | Düşük | [T1595](https://attack.mitre.org/techniques/T1595/) |
+
+Örnek loglarda `.env` isteği 404 aldığı için `web_sensitive_file` uyarısı çıkmaz. Kuralı görmek için isteğin başarılı olduğu tek satırlık bir log yeter:
+
+```bash
+echo '203.0.113.5 - - [20/Dec/2026:13:00:00 +0000] "GET /.env HTTP/1.1" 200 12 "-" "curl/8"' > sizinti.log
+python -m mini_siem --web sizinti.log
+```
+
+```text
+1 olay incelendi, 1 uyarı, 1 şüpheli IP
+
+YÜKSEK  2026-12-20 13:00:00  203.0.113.5      Sunucu hassas dosya verdi: ayar dosyası (.env)
+```
 
 Süreye bağlı kurallar kayan zaman penceresi kullanır. Uzun süren tek bir saldırı yüzlerce değil, tek uyarı üretir. Eşikler [`rules.py`](mini_siem/rules.py) dosyasının başındadır.
 
@@ -194,6 +208,7 @@ python -m pytest
 - Canlı izleme son 1 saatte okunan en fazla 50.000 olayı aklında tutar; daha eski uyarılar canlı panelden düşer, daha uzun süren saldırılar yeniden bildirilebilir.
 - IP'ye göre çalışır; çok sayıda IP'ye dağıtılmış saldırıları birleştirmez.
 - Web kalıpları yalnızca istek adresine bakar. POST gövdesi access.log'da bulunmaz.
+- Hassas dosya kuralı yalnızca durum koduna bakar. Olmayan sayfalara da 200 dönen siteler (tek sayfalık uygulamalar gibi) yanlış uyarı üretebilir.
 - Tarama aracı kuralı User-Agent başlığına güvenir. Saldırgan bu başlığı kolayca değiştirebilir, yani uyarı çıkmaması tarama olmadığı anlamına gelmez.
 - Port taraması tespiti yalnızca güvenlik duvarının engellediği bağlantıları görür.
 
