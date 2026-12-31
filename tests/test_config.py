@@ -31,6 +31,8 @@ def test_example_file_matches_the_defaults():
         ('{"port_scan_ports": "5"}', "port_scan_ports"),
         ('{"port_scan_ports": true}', "port_scan_ports"),
         ("[5]", "ayarlar"),
+        ('{"disabled_rules": ["port_tarama"]}', "port_tarama"),
+        ('{"disabled_rules": "port_scan"}', "liste"),
         ('{"port_scan_ports": 5,\n}', "JSON"),
     ],
 )
@@ -44,3 +46,9 @@ def test_demo_uses_the_settings(tmp_path, capsys):
     assert main(["--demo", "--config", str(config)]) == 0
     output = capsys.readouterr().out
     assert "farklı port" not in output and "yoğun web isteği" not in output
+
+
+def test_disabled_rules_do_not_run(tmp_path, capsys):
+    config = write(tmp_path, '{"disabled_rules": ["port_scan", "web_scanner_agent"]}')
+    assert main(["--demo", "--config", str(config)]) == 0
+    assert "8 uyarı" in capsys.readouterr().out

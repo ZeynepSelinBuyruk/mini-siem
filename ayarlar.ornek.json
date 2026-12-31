@@ -7,5 +7,6 @@
   "request_flood_count": 100,
   "request_flood_seconds": 60,
   "not_found_paths": 15,
-  "not_found_seconds": 60
+  "not_found_seconds": 60,
+  "disabled_rules": []
 }

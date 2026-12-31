@@ -31,6 +31,7 @@ class Settings:
     request_flood_seconds: int = 60
     not_found_paths: int = 15
     not_found_seconds: int = 60
+    disabled_rules: tuple[str, ...] = ()
 
 
 ATTACK_PATTERNS = {
@@ -301,5 +302,6 @@ RULES = [
 def run_rules(events: Iterable[Event], settings: Settings = Settings()) -> list[Alert]:
     """Bütün kuralları çalıştırır; en ciddi uyarı en başta döner."""
     ordered = sorted(events, key=lambda e: e.time)
-    alerts = [alert for rule in RULES for alert in rule(ordered, settings)]
+    active = [rule for rule in RULES if rule.__name__ not in settings.disabled_rules]
+    alerts = [alert for rule in active for alert in rule(ordered, settings)]
     return sorted(alerts, key=lambda a: (SEVERITIES.index(a.severity), a.first_seen))

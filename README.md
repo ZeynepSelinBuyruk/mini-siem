@@ -187,6 +187,8 @@ Her ağın normal trafiği farklıdır. Eşikleri kodu değiştirmeden ayarlamak
 python -m mini_siem --demo --config ayarlar.json
 ```
 
+Ortamına uymayan bir kuralı kapatmak için adını `disabled_rules` listesine yaz: `"disabled_rules": ["request_flood"]`.
+
 Dosyada yazmayan ayarlar varsayılan değerinde kalır. Yanlış yazılmış bir ayar varsa program hangisi olduğunu söyleyip durur.
 
 ## Nasıl çalışır?
