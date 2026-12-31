@@ -179,6 +179,16 @@ YÜKSEK  2026-12-20 13:00:00  203.0.113.5      Sunucu hassas dosya verdi: ayar d
 
 Süreye bağlı kurallar kayan zaman penceresi kullanır. Uzun süren tek bir saldırı yüzlerce değil, tek uyarı üretir. Eşikler [`rules.py`](mini_siem/rules.py) dosyasındaki `Settings` sınıfındadır.
 
+### Eşikleri değiştirme
+
+Her ağın normal trafiği farklıdır. Eşikleri kodu değiştirmeden ayarlamak için [`ayarlar.ornek.json`](ayarlar.ornek.json) dosyasını kopyala, istediğin satırları değiştir ve `--config` ile ver:
+
+```bash
+python -m mini_siem --demo --config ayarlar.json
+```
+
+Dosyada yazmayan ayarlar varsayılan değerinde kalır. Yanlış yazılmış bir ayar varsa program hangisi olduğunu söyleyip durur.
+
 ## Nasıl çalışır?
 
 ```text

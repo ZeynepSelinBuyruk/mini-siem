@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .models import Alert, Event
 from .parsers import PARSERS, is_gzip
-from .rules import run_rules
+from .rules import Settings, run_rules
 
 POLL_SECONDS = 1.0
 # Bellek sınırsız büyümesin diye yalnızca son olaylar tutulur.
@@ -67,7 +67,8 @@ class LogTail:
 class Watcher:
     """Son olayları tutar ve her uyarıyı bir kez bildirir."""
 
-    def __init__(self) -> None:
+    def __init__(self, settings: Settings = Settings()) -> None:
+        self._settings = settings
         # Olayın log saati değil, okunduğu an saklanır: logların saat dilimleri
         # farklı olabilir ve biri diğerinin olaylarını erkenden düşürmemeli.
         self._recent: deque[tuple[float, Event]] = deque(maxlen=KEEP_EVENTS)
@@ -86,7 +87,7 @@ class Watcher:
         self._recent.extend((now, event) for event in events)
 
         kept = [event for _, event in self._recent]
-        alerts = run_rules(kept)
+        alerts = run_rules(kept, self._settings)
         self.latest = (kept, alerts)
 
         fresh: list[Alert] = []

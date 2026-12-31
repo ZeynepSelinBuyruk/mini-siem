@@ -6,10 +6,11 @@ import sys
 import threading
 from pathlib import Path
 
+from .config import load_settings
 from .models import Alert, Event
 from .parsers import read_log
 from .report import alert_line, to_json, to_text
-from .rules import run_rules
+from .rules import Settings, run_rules
 from .trust import Network, parse_network, split_trusted
 from .watch import LogTail, Watcher, follow
 
@@ -41,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=network_argument,
         help="bu IP'nin veya ağın (192.0.2.0/24) kritik olmayan uyarılarını gizle",
     )
+    parser.add_argument("--config", metavar="DOSYA", help="kural eşiklerini JSON dosyasından oku")
     parser.add_argument("--json", metavar="DOSYA", help="raporu JSON olarak da kaydet")
     parser.add_argument("--follow", action="store_true", help="logları canlı izle, yeni uyarıları anında yaz")
     parser.add_argument("--serve", action="store_true", help="web panelini aç")
@@ -67,8 +69,8 @@ def load_events(args: argparse.Namespace) -> list[Event]:
     return events
 
 
-def find_alerts(events: list[Event], trusted: list[Network]) -> list[Alert]:
-    alerts, hidden = split_trusted(run_rules(events), trusted)
+def find_alerts(events: list[Event], trusted: list[Network], settings: Settings) -> list[Alert]:
+    alerts, hidden = split_trusted(run_rules(events, settings), trusted)
     if hidden:
         # Sessizce gizlemeyiz: fazla geniş bir ağ yazıldıysa fark edilsin.
         print(f"Not: güvenilen IP'lerden gelen {hidden} uyarı gizlendi.", file=sys.stderr)
@@ -92,7 +94,7 @@ def start_live_dashboard(watcher: Watcher, args: argparse.Namespace) -> None:
     print(f"\nPanel: http://127.0.0.1:{server.server_port}")
 
 
-def watch_logs(args: argparse.Namespace) -> None:
+def watch_logs(args: argparse.Namespace, settings: Settings) -> None:
     """Önce mevcut kayıtların raporunu, sonra yeni uyarıları yazar."""
     color = sys.stdout.isatty()
     tails = [
@@ -100,9 +102,9 @@ def watch_logs(args: argparse.Namespace) -> None:
     ]
     try:
         events = [event for tail in tails for event in tail.poll()]
-        watcher = Watcher()
+        watcher = Watcher(settings)
         watcher.feed(events)  # Rapordaki uyarılar bir daha bildirilmez.
-        print(to_text(events, find_alerts(events, args.trust), color))
+        print(to_text(events, find_alerts(events, args.trust, settings), color))
         if args.serve:
             start_live_dashboard(watcher, args)
         print("\nCanlı izleniyor, durdurmak için Ctrl+C.", flush=True)
@@ -126,16 +128,17 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--follow; --demo ve --json ile birlikte kullanılamaz")
 
     try:
+        settings = load_settings(args.config) if args.config else Settings()
         if args.follow:
-            watch_logs(args)
+            watch_logs(args, settings)
             return 0
         events = load_events(args)
-        alerts = find_alerts(events, args.trust)
+        alerts = find_alerts(events, args.trust, settings)
         print(to_text(events, alerts, color=sys.stdout.isatty()))
         if args.json:
             Path(args.json).write_text(to_json(events, alerts) + "\n", encoding="utf-8")
             print(f"\nJSON raporu: {args.json}")
-    except OSError as error:
+    except (OSError, ValueError) as error:
         print(f"Hata: {error}", file=sys.stderr)
         return 1
 

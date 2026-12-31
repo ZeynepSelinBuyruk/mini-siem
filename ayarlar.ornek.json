@@ -1,0 +1,11 @@
+{
+  "brute_force_failures": 5,
+  "brute_force_seconds": 120,
+  "compromise_seconds": 600,
+  "port_scan_ports": 10,
+  "port_scan_seconds": 60,
+  "request_flood_count": 100,
+  "request_flood_seconds": 60,
+  "not_found_paths": 15,
+  "not_found_seconds": 60
+}
