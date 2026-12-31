@@ -158,6 +158,7 @@ Panel 5 saniyede bir yenilenir; bir "Kanıt" bölümü açıkken okuman bölünm
 |---|---|---|---|
 | `ssh_login_after_brute_force` | Şifre denemelerinden sonraki 10 dakika içinde aynı IP giriş yaparsa | Kritik | [T1078](https://attack.mitre.org/techniques/T1078/) |
 | `ssh_brute_force` | Aynı IP 2 dakikada 5 başarısız giriş yaparsa | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
+| `http_brute_force` | Aynı IP, Nginx'in parola korumalı sayfasında 2 dakikada 5 yanlış parola denerse | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
 | `web_attack_pattern` | Adreste veya User-Agent başlığında SQL injection, path traversal, XSS, komut enjeksiyonu veya Log4Shell kalıbı varsa | Yüksek | [T1190](https://attack.mitre.org/techniques/T1190/) |
 | `web_sensitive_file` | Sunucu `.env`, `.git/`, SSH anahtarı veya `.sql` yedeği gibi bir dosyayı verirse (200/206) | Yüksek | [T1552.001](https://attack.mitre.org/techniques/T1552/001/) |
 | `port_scan` | Aynı IP 1 dakikada 10 farklı porta bağlanmayı denerse | Orta | [T1046](https://attack.mitre.org/techniques/T1046/) |

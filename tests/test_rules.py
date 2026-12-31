@@ -139,3 +139,11 @@ def test_thresholds_come_from_the_settings():
     strict = rules.Settings(brute_force_failures=3, brute_force_seconds=10)
     assert [a.rule for a in rules.run_rules([ssh(i) for i in range(3)], strict)] == ["ssh_brute_force"]
     assert rules.run_rules([ssh(i * 20) for i in range(5)], strict) == []
+
+
+def test_http_brute_force_is_separate_from_ssh():
+    def http(second):
+        return Event(START + timedelta(seconds=second), "nginx_error", "login_failed", IP, {"user": "admin"})
+
+    assert names([http(i) for i in range(5)]) == ["http_brute_force"]
+    assert names([http(i) for i in range(3)] + [ssh(i) for i in range(3)]) == []

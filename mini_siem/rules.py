@@ -170,6 +170,25 @@ def ssh_login_after_brute_force(events: list[Event], settings: Settings) -> list
     return alerts
 
 
+def http_brute_force(events: list[Event], settings: Settings) -> list[Alert]:
+    """Aynı IP parola korumalı bir web sayfasında çok sayıda yanlış parola deniyor."""
+    alerts = []
+    window = timedelta(seconds=settings.brute_force_seconds)
+    for ip_events in _by_ip(e for e in events if e.source == "nginx_error").values():
+        for burst in find_bursts(ip_events, window, settings.brute_force_failures):
+            users = sorted({e.details["user"] for e in burst})
+            alerts.append(
+                _alert(
+                    "http_brute_force",
+                    "high",
+                    burst,
+                    f"{len(burst)} yanlış web parolası, {len(users)} farklı kullanıcı adı",
+                    {"users": users[:10]},
+                )
+            )
+    return alerts
+
+
 def port_scan(events: list[Event], settings: Settings) -> list[Alert]:
     """Aynı IP kısa sürede çok sayıda farklı porta bağlanmayı deniyor."""
     alerts = []
@@ -290,6 +309,7 @@ def web_scanner_agent(events: list[Event], settings: Settings) -> list[Alert]:
 RULES = [
     ssh_login_after_brute_force,
     ssh_brute_force,
+    http_brute_force,
     web_attack_pattern,
     web_sensitive_file,
     port_scan,
