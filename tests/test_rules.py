@@ -7,8 +7,8 @@ START = datetime(2026, 12, 20, tzinfo=timezone.utc)
 IP = "203.0.113.5"
 
 
-def ssh(second, kind="login_failed", ip=IP):
-    return Event(START + timedelta(seconds=second), "ssh", kind, ip, {"user": "root", "method": "password"})
+def ssh(second, kind="login_failed", ip=IP, user="root"):
+    return Event(START + timedelta(seconds=second), "ssh", kind, ip, {"user": user, "method": "password"})
 
 
 def web(second, path="/", status=200, agent="Mozilla/5.0"):
@@ -34,7 +34,7 @@ def test_slow_failures_are_not_brute_force():
 
 
 def test_failures_from_different_ips_are_not_combined():
-    assert names([ssh(i, ip=f"203.0.113.{i}") for i in range(20)]) == []
+    assert names([ssh(i, ip=f"203.0.113.{i}") for i in range(9)]) == []
 
 
 def test_one_long_attack_is_one_alert():
@@ -147,3 +147,15 @@ def test_http_brute_force_is_separate_from_ssh():
 
     assert names([http(i) for i in range(5)]) == ["http_brute_force"]
     assert names([http(i) for i in range(3)] + [ssh(i) for i in range(3)]) == []
+
+
+def test_many_ips_on_one_account_are_one_alert():
+    events = [ssh(i * 30, ip=f"203.0.113.{i}") for i in range(12)] + [ssh(400, ip="203.0.113.7")]
+    [alert] = rules.run_rules(events)
+    assert (alert.rule, alert.ip, alert.count) == ("ssh_distributed_brute_force", "203.0.113.7", 13)
+    assert len(alert.ips) == 12
+
+
+def test_many_ips_on_different_accounts_or_slowly_are_not_distributed():
+    assert names([ssh(i, ip=f"203.0.113.{i}", user=f"user{i}") for i in range(20)]) == []
+    assert names([ssh(i * 120, ip=f"203.0.113.{i}") for i in range(20)]) == []

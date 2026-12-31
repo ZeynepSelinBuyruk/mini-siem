@@ -162,3 +162,15 @@ def test_each_kind_of_leaked_file_is_reported():
     assert len(watcher.feed([web(0, "/.env")])) == 1
     assert len(watcher.feed([web(0, "/db.sql")])) == 1
     assert watcher.feed([web(1, "/.env")]) == []
+
+
+def test_distributed_attack_is_reported_once_even_if_the_top_ip_changes():
+    start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+
+    def failure(second, ip):
+        return Event(start + timedelta(seconds=second), "ssh", "login_failed", ip, {"user": "root"})
+
+    watcher = Watcher()
+    [alert] = watcher.feed([failure(i, f"203.0.113.{i}") for i in range(10)])
+    assert alert.ip == "203.0.113.0"
+    assert watcher.feed([failure(20, "203.0.113.9"), failure(21, "203.0.113.9")]) == []

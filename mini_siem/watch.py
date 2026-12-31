@@ -93,7 +93,9 @@ class Watcher:
         fresh: list[Alert] = []
         current: dict[tuple, datetime] = {}
         for alert in alerts:
-            key = (alert.rule, alert.ip, alert.evidence.get("attack"), alert.evidence.get("file_type"))
+            # Dağıtık saldırıda en çok deneyen IP zamanla değişebilir, hesap değişmez.
+            target = alert.evidence["user"] if alert.rule == "ssh_distributed_brute_force" else alert.ip
+            key = (alert.rule, target, alert.evidence.get("attack"), alert.evidence.get("file_type"))
             last = current.get(key, self._reported.get(key))
             # Bildirilen saldırı bitmeden başlayan uyarı, onun devamıdır.
             if last is None or alert.first_seen > last:

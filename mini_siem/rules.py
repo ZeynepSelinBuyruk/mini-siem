@@ -25,6 +25,8 @@ class Settings:
     brute_force_seconds: int = 120
     # Şifre denemelerinden sonra bu süre içinde gelen başarılı giriş şüpheli sayılır.
     compromise_seconds: int = 600
+    distributed_ips: int = 10
+    distributed_seconds: int = 600
     port_scan_ports: int = 10
     port_scan_seconds: int = 60
     request_flood_count: int = 100
@@ -136,6 +138,33 @@ def ssh_brute_force(events: list[Event], settings: Settings) -> list[Alert]:
                     burst,
                     f"{len(burst)} başarısız SSH girişi, {len(users)} farklı kullanıcı adı",
                     {"users": users[:10]},
+                )
+            )
+    return alerts
+
+
+def ssh_distributed_brute_force(events: list[Event], settings: Settings) -> list[Alert]:
+    """Çok sayıda IP aynı hesabı deniyor; her biri tek başına eşiğin altında kalabilir."""
+    by_user: dict[str, list[Event]] = defaultdict(list)
+    for event in events:
+        if event.source == "ssh" and event.kind == "login_failed":
+            by_user[event.details["user"]].append(event)
+
+    alerts = []
+    window = timedelta(seconds=settings.distributed_seconds)
+    for user, failures in by_user.items():
+        for burst in find_bursts(failures, window, settings.distributed_ips, lambda e: e.ip):
+            attempts = Counter(e.ip for e in burst)
+            alerts.append(
+                Alert(
+                    "ssh_distributed_brute_force",
+                    "high",
+                    attempts.most_common(1)[0][0],  # Tabloda en çok deneyen IP görünür.
+                    burst[0].time,
+                    burst[-1].time,
+                    len(burst),
+                    f"'{user}' hesabına {len(attempts)} farklı IP'den {len(burst)} başarısız SSH girişi",
+                    {"user": user, "ips": sorted(attempts)},
                 )
             )
     return alerts
@@ -309,6 +338,7 @@ def web_scanner_agent(events: list[Event], settings: Settings) -> list[Alert]:
 RULES = [
     ssh_login_after_brute_force,
     ssh_brute_force,
+    ssh_distributed_brute_force,
     http_brute_force,
     web_attack_pattern,
     web_sensitive_file,
