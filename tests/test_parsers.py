@@ -109,3 +109,9 @@ def test_nginx_client_cannot_be_faked():
     assert parse_nginx_error(NGINX + 'user "a": password mismatch' + fake)[0].ip == "203.0.113.5"
     assert [e.ip for e in parse_nginx_error(NGINX + 'user "b, client 192.0.2.1": password mismatch' + CLIENT)] == ["203.0.113.5"]
     assert parse_nginx_error(NGINX + 'open() "/var/www/yok" failed (2: No such file or directory)' + CLIENT) == []
+
+
+@pytest.mark.parametrize("time", ["2026-12-20T07:15:01Z", "2026-12-20T07:15:01.123456789+00:00"])
+def test_other_iso_spellings(time):
+    [event] = parse_ssh(f"{time} lab sshd[1]: Failed password for root from 203.0.113.5 port 1 ssh2")
+    assert event.time.replace(microsecond=0) == datetime(2026, 12, 20, 7, 15, 1, tzinfo=timezone.utc)

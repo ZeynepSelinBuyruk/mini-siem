@@ -76,7 +76,9 @@ def _syslog_time(text: str, year: int | None) -> datetime | None:
     """
     try:
         if text[0].isdigit():
-            return _to_utc(datetime.fromisoformat(text))
+            # Python 3.10 yalnızca 6 haneli kesir okur ve "Z" kısaltmasını tanımaz.
+            text = re.sub(r"\.(\d{1,6})\d*", lambda m: "." + m[1].ljust(6, "0"), text)
+            return _to_utc(datetime.fromisoformat(text.replace("Z", "+00:00")))
         now = datetime.now(timezone.utc)
         moment = _to_utc(datetime.strptime(f"{year or now.year} {text}", "%Y %b %d %H:%M:%S"))
         if year is None and moment > now + timedelta(days=1):
