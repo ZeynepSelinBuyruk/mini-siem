@@ -86,3 +86,9 @@ def test_dashboard_filters_by_ip():
     assert "ikinci" in page and "birinci" not in page
     assert "/?severity=high&amp;ip=198.51.100.9" in page  # Önem süzgeci seçilen IP'yi korur.
     assert "birinci" in client.get("/?ip=<b>").text  # Tanınmayan IP yok sayılır.
+
+
+def test_dashboard_shows_how_many_ips_took_part():
+    shared = Alert("test", "high", "203.0.113.1", NOW, NOW, 3, "mesaj", {"ips": ["203.0.113.1", "203.0.113.2", "203.0.113.3"]})
+    page = create_app(lambda: ([], [shared])).test_client().get("/").text
+    assert "ve 2 IP daha" in page

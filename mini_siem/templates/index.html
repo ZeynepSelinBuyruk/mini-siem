@@ -39,7 +39,10 @@
           <tr>
             <td class="nowrap"><i class="dot {{ alert.severity }}"></i>{{ labels[alert.severity] }}</td>
             <td class="nowrap">{{ alert.first_seen.strftime('%d.%m.%Y %H:%M:%S') }}</td>
-            <td class="nowrap"><code>{{ alert.ip }}</code></td>
+            <td class="nowrap">
+              <a href="{{ url_for('index', ip=alert.ip, severity=selected) }}"><code>{{ alert.ip }}</code></a>
+              {% if alert.ips | length > 1 %}<br><small class="muted">ve {{ alert.ips | length - 1 }} IP daha</small>{% endif %}
+            </td>
             <td>
               {{ alert.message }}
               <details>

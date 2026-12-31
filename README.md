@@ -45,6 +45,8 @@ python -m mini_siem --demo --serve
 
 ![Web paneli](docs/panel.png)
 
+Üstteki kutular önem derecesine göre, bir IP'ye tıklamak o IP'ye göre süzer; ikisi birlikte de kullanılabilir.
+
 Uyarılar JSON olarak da alınabilir: `--json report.json` ile dosyaya, panel açıkken `/api/alerts` adresinden.
 
 ```json
