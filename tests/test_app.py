@@ -77,3 +77,12 @@ def test_csv_has_one_row_per_alert(tmp_path):
 def test_csv_cells_cannot_become_formulas():
     row = list(csv.reader(to_csv([alert('=HYPERLINK("http://kotu")')]).splitlines()))[1]
     assert row[6].startswith("'=")
+
+
+def test_dashboard_filters_by_ip():
+    other = Alert("test", "high", "198.51.100.9", NOW, NOW, 1, "ikinci")
+    client = create_app(lambda: ([], [alert("birinci"), other])).test_client()
+    page = client.get("/?ip=198.51.100.9").text
+    assert "ikinci" in page and "birinci" not in page
+    assert "/?severity=high&amp;ip=198.51.100.9" in page  # Önem süzgeci seçilen IP'yi korur.
+    assert "birinci" in client.get("/?ip=<b>").text  # Tanınmayan IP yok sayılır.

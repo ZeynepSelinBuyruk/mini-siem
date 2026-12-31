@@ -10,15 +10,15 @@
 <body>
   <header>
     <h1>Mini SIEM</h1>
-    <p>{{ summary.events }} olay incelendi, {{ summary.suspicious_ips }} şüpheli IP bulundu. Zamanlar UTC.{% if live %} Canlı izleniyor.{% endif %}</p>
+    <p>{{ overview.events }} olay incelendi, {{ overview.suspicious_ips }} şüpheli IP bulundu. Zamanlar UTC.{% if live %} Canlı izleniyor.{% endif %}</p>
   </header>
 
   <nav class="tiles" aria-label="Önem derecesine göre süz">
-    <a class="tile" href="{{ url_for('index') }}" {% if not selected %}aria-current="true"{% endif %}>
+    <a class="tile" href="{{ url_for('index', ip=ip) }}" {% if not selected %}aria-current="true"{% endif %}>
       <span>Tüm uyarılar</span><strong>{{ summary.alerts }}</strong>
     </a>
     {% for severity, count in summary.by_severity.items() %}
-    <a class="tile" href="{{ url_for('index', severity=severity) }}" {% if selected == severity %}aria-current="true"{% endif %}>
+    <a class="tile" href="{{ url_for('index', severity=severity, ip=ip) }}" {% if selected == severity %}aria-current="true"{% endif %}>
       <span><i class="dot {{ severity }}"></i>{{ labels[severity] }}</span><strong>{{ count }}</strong>
     </a>
     {% endfor %}
@@ -27,6 +27,9 @@
   <main>
     <section>
       <h2>Uyarılar</h2>
+      {% if ip %}
+      <p class="muted filter">Yalnızca <code>{{ ip }}</code> gösteriliyor. <a href="{{ url_for('index', severity=selected) }}">Bütün IP'leri göster</a></p>
+      {% endif %}
       {% if alerts %}
       <div class="scroll">
       <table>
@@ -59,9 +62,9 @@
     <section>
       <h2>En çok uyarı üreten IP'ler</h2>
       <ul class="bars">
-        {% for ip, count in top_ips %}
-        <li title="{{ ip }}: {{ count }} uyarı">
-          <code>{{ ip }}</code>
+        {% for address, count in top_ips %}
+        <li title="{{ address }}: {{ count }} uyarı">
+          <a href="{{ url_for('index', ip=address, severity=selected) }}"><code>{{ address }}</code></a>
           <svg height="12" aria-hidden="true"><rect width="{{ (100 * count / top_ips[0][1]) | round(1) }}%" height="12" rx="4"/></svg>
           <span>{{ count }}</span>
         </li>
