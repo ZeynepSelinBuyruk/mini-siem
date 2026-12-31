@@ -220,6 +220,8 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
+Testler her push'ta GitHub Actions'ta Python 3.10 ve 3.13 ile çalışır.
+
 Örnek logları yeniden üretmek için: `python scripts/make_sample_logs.py`.
 
 ## Sınırlar
