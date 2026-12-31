@@ -112,3 +112,11 @@ def test_blocked_or_harmless_files_are_not_leaks():
 def test_dumping_a_git_repo_is_one_alert():
     [alert] = rules.run_rules([web(i, f"/.git/objects/{i}") for i in range(50)])
     assert alert.count == 50 and len(alert.evidence["paths"]) == 10
+
+
+def test_command_injection_needs_a_separator_and_a_command():
+    for path in ("/ping?host=1.1.1.1;cat+/etc/hosts", "/?h=a%7Cwhoami", "/?h=$(id)", "/?h=x%26%26wget+http://k", "/?h=%60id%60"):
+        [alert] = rules.run_rules([web(0, path)])
+        assert alert.evidence["attack"] == "Komut enjeksiyonu", path
+    harmless = ["/urun;id=5", "/ara?q=cat", "/a?x=1&id=2", "/ara?q=kedi;category", "/?q=a|b"]
+    assert names([web(i, path) for i, path in enumerate(harmless)]) == []

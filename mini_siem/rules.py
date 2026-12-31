@@ -40,6 +40,12 @@ ATTACK_PATTERNS = {
     ),
     "Path traversal": re.compile(r"\.\./|\.\.\\|/etc/passwd", re.I),
     "XSS": re.compile(r"<script\b|\bonerror\s*=|javascript:", re.I),
+    # Kabukta yeni komut başlatan bir işaretin hemen ardından bilinen bir komut gelmeli.
+    # Sondaki koşul ";id=5" gibi sıradan parametreleri dışarıda bırakır.
+    "Komut enjeksiyonu": re.compile(
+        r"(?:[;|`\n]|&&|\$\()\s*(?:cat|curl|id|ls|nc|ping|powershell|uname|wget|whoami|(?:/bin/)?(?:ba)?sh)(?![\w=-])",
+        re.I,
+    ),
 }
 
 # Web'den asla indirilememesi gereken dosyalar. ".env.example" gibi şablonlar gizli bilgi taşımaz.
