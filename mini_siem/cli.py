@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .config import load_settings
 from .models import Alert, Event
-from .parsers import read_log
+from .parsers import PARSERS, read_log
 from .report import alert_line, to_json, to_text
 from .rules import Settings, run_rules
 from .trust import Network, parse_network, split_trusted
@@ -50,10 +50,13 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def log_files(args: argparse.Namespace) -> list[tuple[str, str]]:
+    """Verilen dosyalar, log türüyle birlikte. Her türün seçeneği PARSERS'taki adını taşır."""
+    return [(source, path) for source in PARSERS for path in getattr(args, source)]
+
+
 def load_events(args: argparse.Namespace) -> list[Event]:
-    sources = [
-        (source, path, args.year) for source in ("ssh", "web", "firewall") for path in getattr(args, source)
-    ]
+    sources = [(source, path, args.year) for source, path in log_files(args)]
     if args.demo:
         sources += [
             ("ssh", SAMPLE_DIR / "auth.log", SAMPLE_YEAR),
@@ -97,9 +100,7 @@ def start_live_dashboard(watcher: Watcher, args: argparse.Namespace) -> None:
 def watch_logs(args: argparse.Namespace, settings: Settings) -> None:
     """Önce mevcut kayıtların raporunu, sonra yeni uyarıları yazar."""
     color = sys.stdout.isatty()
-    tails = [
-        LogTail(path, source, args.year) for source in ("ssh", "web", "firewall") for path in getattr(args, source)
-    ]
+    tails = [LogTail(path, source, args.year) for source, path in log_files(args)]
     try:
         events = [event for tail in tails for event in tail.poll()]
         watcher = Watcher(settings)
@@ -121,7 +122,7 @@ def watch_logs(args: argparse.Namespace, settings: Settings) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if not (args.demo or args.ssh or args.web or args.firewall):
+    if not (args.demo or log_files(args)):
         parser.error("en az bir log dosyası verin veya --demo kullanın")
 
     if args.follow and (args.demo or args.json):
