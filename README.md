@@ -78,13 +78,14 @@ pip install -r requirements.txt
 python -m mini_siem --ssh auth.log --web access.log --firewall ufw.log
 ```
 
-Üç seçenek de isteğe bağlıdır ve aynı seçenek birden çok kez verilebilir. Bütün seçenekler için: `python -m mini_siem --help`.
+Seçeneklerin hepsi isteğe bağlıdır ve aynı seçenek birden çok kez verilebilir. Bütün seçenekler için: `python -m mini_siem --help`.
 
 | Seçenek | Beklenen biçim |
 |---|---|
 | `--ssh` | OpenSSH kayıtları (`/var/log/auth.log`) |
 | `--web` | Apache/Nginx "combined" biçimi (`access.log`) |
 | `--firewall` | UFW engelleme kayıtları (`/var/log/ufw.log`) |
+| `--nginx-error` | Nginx hata kayıtlarındaki yanlış parolalar (`/var/log/nginx/error.log`) |
 
 Logrotate'in sıkıştırdığı eski loglar açmaya gerek kalmadan okunur:
 

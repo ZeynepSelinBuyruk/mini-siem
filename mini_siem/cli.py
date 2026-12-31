@@ -32,6 +32,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ssh", metavar="DOSYA", action="append", default=[], help="SSH auth.log dosyası")
     parser.add_argument("--web", metavar="DOSYA", action="append", default=[], help="Apache/Nginx access.log dosyası")
     parser.add_argument("--firewall", metavar="DOSYA", action="append", default=[], help="UFW güvenlik duvarı logu")
+    parser.add_argument(
+        "--nginx-error", metavar="DOSYA", action="append", default=[], help="Nginx error.log dosyası (hatalı parolalar)"
+    )
     parser.add_argument("--demo", action="store_true", help="sample_logs klasöründeki örnek logları kullan")
     parser.add_argument("--year", type=int, help="yıl yazmayan syslog satırlarının yılı (varsayılan: bu yıl)")
     parser.add_argument(

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from mini_siem.parsers import parse_firewall, parse_ssh, parse_web, read_log
+from mini_siem.parsers import parse_firewall, parse_nginx_error, parse_ssh, parse_web, read_log
 
 PREFIX = "Dec 20 10:15:01 lab sshd[123]: "
 
@@ -91,3 +91,21 @@ def test_damaged_archive_is_reported(tmp_path):
         (tmp_path / name).write_bytes(content)
         with pytest.raises(OSError, match=f"{name}: gzip arşivi bozuk"):
             read_log(tmp_path / name, "ssh", 2026)
+
+
+NGINX = "2026/12/20 13:00:00 [error] 31#31: *7 "
+CLIENT = ', client: 203.0.113.5, server: lab, request: "GET /yonetim HTTP/1.1", host: "lab"'
+
+
+def test_nginx_wrong_password_and_unknown_user():
+    for problem in ('user "ayse": password mismatch', 'user "ayse" was not found in "/etc/nginx/.htpasswd"'):
+        [event] = parse_nginx_error(NGINX + problem + CLIENT)
+        assert (event.kind, event.ip, event.details["user"]) == ("login_failed", "203.0.113.5", "ayse")
+        assert event.time == datetime(2026, 12, 20, 13, 0, tzinfo=timezone.utc)
+
+
+def test_nginx_client_cannot_be_faked():
+    fake = CLIENT + ', referrer: "x, client: 192.0.2.1, server: y"'
+    assert parse_nginx_error(NGINX + 'user "a": password mismatch' + fake)[0].ip == "203.0.113.5"
+    assert [e.ip for e in parse_nginx_error(NGINX + 'user "b, client 192.0.2.1": password mismatch' + CLIENT)] == ["203.0.113.5"]
+    assert parse_nginx_error(NGINX + 'open() "/var/www/yok" failed (2: No such file or directory)' + CLIENT) == []

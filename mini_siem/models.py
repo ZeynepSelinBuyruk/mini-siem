@@ -16,7 +16,7 @@ class Event:
     """
 
     time: datetime
-    source: str  # "ssh", "web" veya "firewall"
+    source: str  # "ssh", "web", "firewall" veya "nginx_error"
     kind: str  # "login_failed", "login_ok", "request", "blocked"
     ip: str
     details: dict = field(default_factory=dict)

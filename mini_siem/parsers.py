@@ -44,6 +44,13 @@ _ACCESS = re.compile(
 
 _UFW = re.compile(r"\[UFW BLOCK\] .*?\bSRC=(?P<ip>\S+) .*?\bPROTO=(?P<proto>\S+) .*?\bDPT=(?P<port>\d+)")
 
+# Nginx error.log: parola korumalı (auth_basic) sayfalardaki hatalı girişler.
+# Kullanıcı adında ":" olamaz; bu yüzden içine sahte bir ", client: 1.2.3.4" yazılamaz.
+_NGINX_AUTH = re.compile(
+    r"^(?P<time>\d{4}/\d\d/\d\d \d\d:\d\d:\d\d) \[error\] \d+#\d+: \*\d+ "
+    r'user "(?P<user>[^:]*)"(?:: password mismatch| was not found in "[^"]*"), client: (?P<ip>[^,\s]+),'
+)
+
 # "message repeated" satırındaki sayı da dışarıdan gelir; makul bir üst sınır koyarız.
 _MAX_REPEAT = 1000
 
@@ -140,7 +147,20 @@ def parse_firewall(line: str, year: int | None = None) -> list[Event]:
     return [Event(time, "firewall", "blocked", ip, {"port": int(match["port"]), "proto": match["proto"]})]
 
 
-PARSERS = {"ssh": parse_ssh, "web": parse_web, "firewall": parse_firewall}
+def parse_nginx_error(line: str, year: int | None = None) -> list[Event]:
+    """Nginx error.log içindeki hatalı parola girişlerini okur."""
+    match = _NGINX_AUTH.match(line)
+    ip = match and _valid_ip(match["ip"])
+    if not ip:
+        return []
+    try:
+        time = _to_utc(datetime.strptime(match["time"], "%Y/%m/%d %H:%M:%S"))
+    except ValueError:
+        return []
+    return [Event(time, "nginx_error", "login_failed", ip, {"user": match["user"]})]
+
+
+PARSERS = {"ssh": parse_ssh, "web": parse_web, "firewall": parse_firewall, "nginx_error": parse_nginx_error}
 
 
 def is_gzip(handle: BufferedReader) -> bool:
