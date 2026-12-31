@@ -1,9 +1,11 @@
-"""Uyarıları terminal metnine ve JSON'a çevirir."""
+"""Uyarıları terminal metnine, JSON'a ve CSV'ye çevirir."""
 
+import csv
 import json
 from collections import Counter
 from collections.abc import Sized
 from datetime import datetime, timezone
+from io import StringIO
 
 from .models import SEVERITIES, Alert
 
@@ -29,6 +31,29 @@ def to_json(events: Sized, alerts: list[Alert]) -> str:
         "alerts": [alert.to_dict() for alert in alerts],
     }
     return json.dumps(report, ensure_ascii=False, indent=2)
+
+
+def _csv_cell(value: object) -> object:
+    """Hücrenin tablo programında formül olarak çalışmasını engeller.
+
+    Excel "=", "+", "-" ve "@" ile başlayan hücreyi formül sayar; log metnini
+    saldırgan yazdığı için başına tek tırnak konur.
+    """
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
+def to_csv(alerts: list[Alert]) -> str:
+    """Her satır bir uyarıdır; kanıt tek hücrede JSON olarak durur."""
+    output = StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["rule", "severity", "ip", "first_seen", "last_seen", "count", "message", "evidence"])
+    for alert in alerts:
+        row = alert.to_dict()
+        row["evidence"] = json.dumps(row["evidence"], ensure_ascii=False)
+        writer.writerow([_csv_cell(value) for value in row.values()])
+    return output.getvalue()
 
 
 def _printable(text: str) -> str:

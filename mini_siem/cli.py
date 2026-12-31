@@ -9,7 +9,7 @@ from pathlib import Path
 from .config import load_settings
 from .models import Alert, Event
 from .parsers import PARSERS, read_log
-from .report import alert_line, to_json, to_text
+from .report import alert_line, to_csv, to_json, to_text
 from .rules import Settings, run_rules
 from .trust import Network, parse_network, split_trusted
 from .watch import LogTail, Watcher, follow
@@ -47,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--config", metavar="DOSYA", help="kural eşiklerini JSON dosyasından oku")
     parser.add_argument("--json", metavar="DOSYA", help="raporu JSON olarak da kaydet")
+    parser.add_argument("--csv", metavar="DOSYA", help="uyarıları CSV olarak da kaydet")
     parser.add_argument("--follow", action="store_true", help="logları canlı izle, yeni uyarıları anında yaz")
     parser.add_argument("--serve", action="store_true", help="web panelini aç")
     parser.add_argument("--port", type=int, default=5000, help="panelin portu (varsayılan: 5000)")
@@ -128,8 +129,8 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.demo or log_files(args)):
         parser.error("en az bir log dosyası verin veya --demo kullanın")
 
-    if args.follow and (args.demo or args.json):
-        parser.error("--follow; --demo ve --json ile birlikte kullanılamaz")
+    if args.follow and (args.demo or args.json or args.csv):
+        parser.error("--follow; --demo, --json ve --csv ile birlikte kullanılamaz")
 
     try:
         settings = load_settings(args.config) if args.config else Settings()
@@ -142,6 +143,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             Path(args.json).write_text(to_json(events, alerts) + "\n", encoding="utf-8")
             print(f"\nJSON raporu: {args.json}")
+        if args.csv:
+            # utf-8-sig: Excel, Türkçe karakterleri ancak dosyanın başındaki işaretle doğru açar.
+            Path(args.csv).write_text(to_csv(alerts), encoding="utf-8-sig")
+            print(f"\nCSV raporu: {args.csv}")
     except (OSError, ValueError) as error:
         print(f"Hata: {error}", file=sys.stderr)
         return 1

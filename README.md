@@ -60,6 +60,8 @@ Uyarılar JSON olarak da alınabilir: `--json report.json` ile dosyaya, panel a�
 }
 ```
 
+Excel gibi bir tablo programında açmak için `--csv report.csv` kullan. Her satır bir uyarıdır.
+
 ## Kurulum
 
 Python 3.10 veya üstü gerekir.
@@ -142,7 +144,7 @@ YÜKSEK  2026-12-20 03:12:00  203.0.113.45     40 başarısız SSH girişi, 8 fa
 YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 farklı kullanıcı adı
 ```
 
-Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo` ve `--json` ile birlikte kullanılamaz, `.gz` dosyalarını izlemez.
+Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo`, `--json` ve `--csv` ile birlikte kullanılamaz, `.gz` dosyalarını izlemez.
 
 Aynı izlemeyi web panelinde görmek için `--serve` ekle:
 
@@ -197,7 +199,7 @@ Dosyada yazmayan ayarlar varsayılan değerinde kalır. Yanlış yazılmış bir
 ## Nasıl çalışır?
 
 ```text
-log dosyaları ─→ parsers.py ─→ rules.py ─→ report.py     (terminal, JSON)
+log dosyaları ─→ parsers.py ─→ rules.py ─→ report.py     (terminal, JSON, CSV)
                   (Event)       (Alert)  └→ dashboard.py  (web paneli)
 ```
 

@@ -1,10 +1,11 @@
+import csv
 import json
 from datetime import datetime, timezone
 
 from mini_siem.cli import main
 from mini_siem.dashboard import create_app
 from mini_siem.models import Alert
-from mini_siem.report import to_text
+from mini_siem.report import to_csv, to_text
 
 NOW = datetime(2026, 12, 20, tzinfo=timezone.utc)
 
@@ -62,3 +63,17 @@ def test_only_live_dashboard_allows_its_own_script():
     live = create_app(lambda: ([], []), live=True).test_client().get("/")
     assert "live.js" not in static.text and "script-src" not in static.headers["Content-Security-Policy"]
     assert "live.js" in live.text and live.headers["Content-Security-Policy"].endswith("script-src 'self'")
+
+
+def test_csv_has_one_row_per_alert(tmp_path):
+    report = tmp_path / "report.csv"
+    assert main(["--demo", "--csv", str(report)]) == 0
+    with open(report, encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert len(rows) == 10
+    assert (rows[0]["severity"], json.loads(rows[0]["evidence"])["user"]) == ("critical", "deploy")
+
+
+def test_csv_cells_cannot_become_formulas():
+    row = list(csv.reader(to_csv([alert('=HYPERLINK("http://kotu")')]).splitlines()))[1]
+    assert row[6].startswith("'=")
