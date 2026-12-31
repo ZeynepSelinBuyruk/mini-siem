@@ -157,7 +157,7 @@ Panel 5 saniyede bir yenilenir; bir "Kanıt" bölümü açıkken okuman bölünm
 |---|---|---|---|
 | `ssh_login_after_brute_force` | Şifre denemelerinden sonraki 10 dakika içinde aynı IP giriş yaparsa | Kritik | [T1078](https://attack.mitre.org/techniques/T1078/) |
 | `ssh_brute_force` | Aynı IP 2 dakikada 5 başarısız giriş yaparsa | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
-| `web_attack_pattern` | Adreste SQL injection, path traversal, XSS, komut enjeksiyonu veya Log4Shell kalıbı varsa | Yüksek | [T1190](https://attack.mitre.org/techniques/T1190/) |
+| `web_attack_pattern` | Adreste veya User-Agent başlığında SQL injection, path traversal, XSS, komut enjeksiyonu veya Log4Shell kalıbı varsa | Yüksek | [T1190](https://attack.mitre.org/techniques/T1190/) |
 | `web_sensitive_file` | Sunucu `.env`, `.git/`, SSH anahtarı veya `.sql` yedeği gibi bir dosyayı verirse (200/206) | Yüksek | [T1552.001](https://attack.mitre.org/techniques/T1552/001/) |
 | `port_scan` | Aynı IP 1 dakikada 10 farklı porta bağlanmayı denerse | Orta | [T1046](https://attack.mitre.org/techniques/T1046/) |
 | `request_flood` | Aynı IP 1 dakikada 100 istek gönderirse | Orta | [T1499](https://attack.mitre.org/techniques/T1499/) |
@@ -207,7 +207,7 @@ python -m pytest
 
 - Canlı izleme son 1 saatte okunan en fazla 50.000 olayı aklında tutar; daha eski uyarılar canlı panelden düşer, daha uzun süren saldırılar yeniden bildirilebilir.
 - IP'ye göre çalışır; çok sayıda IP'ye dağıtılmış saldırıları birleştirmez.
-- Web kalıpları yalnızca istek adresine bakar. POST gövdesi access.log'da bulunmaz.
+- Web kalıpları yalnızca istek adresine ve User-Agent başlığına bakar. POST gövdesi access.log'da bulunmaz.
 - Hassas dosya kuralı yalnızca durum koduna bakar. Olmayan sayfalara da 200 dönen siteler (tek sayfalık uygulamalar gibi) yanlış uyarı üretebilir.
 - Tarama aracı kuralı User-Agent başlığına güvenir. Saldırgan bu başlığı kolayca değiştirebilir, yani uyarı çıkmaması tarama olmadığı anlamına gelmez.
 - Port taraması tespiti yalnızca güvenlik duvarının engellediği bağlantıları görür.

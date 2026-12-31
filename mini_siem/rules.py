@@ -201,7 +201,7 @@ def web_path_scan(events: list[Event]) -> list[Alert]:
 
 
 def web_attack_pattern(events: list[Event]) -> list[Alert]:
-    """İstek adresinde bilinen bir saldırı kalıbı var."""
+    """İstek adresinde veya User-Agent başlığında bilinen bir saldırı kalıbı var."""
     hits: dict[tuple[str, str], list[Event]] = defaultdict(list)
     for event in events:
         if event.source != "web":
@@ -209,7 +209,9 @@ def web_attack_pattern(events: list[Event]) -> list[Alert]:
         # Saldırganlar kalıbı gizlemek için adresi bir veya iki kez kodlayabilir.
         path = unquote_plus(unquote_plus(event.details["path"]))
         for name, pattern in ATTACK_PATTERNS.items():
-            if pattern.search(path):
+            # Tarayıcılar User-Agent içinde zaten ";" kullanır, komut kalıbı orada yanıltır.
+            in_agent = name != "Komut enjeksiyonu" and pattern.search(event.details["agent"])
+            if in_agent or pattern.search(path):
                 hits[event.ip, name].append(event)
     return [
         _alert(
@@ -217,7 +219,11 @@ def web_attack_pattern(events: list[Event]) -> list[Alert]:
             "high",
             matched,
             f"{len(matched)} istekte {name} kalıbı",
-            {"attack": name, "paths": [e.details["path"] for e in matched[:5]]},
+            {
+                "attack": name,
+                "paths": [e.details["path"] for e in matched[:5]],
+                "agents": sorted({e.details["agent"] for e in matched})[:5],
+            },
         )
         for (_, name), matched in hits.items()
     ]
