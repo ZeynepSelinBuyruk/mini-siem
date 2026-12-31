@@ -62,7 +62,7 @@ Uyarılar JSON olarak da alınabilir: `--json report.json` ile dosyaya, panel a�
 }
 ```
 
-Excel gibi bir tablo programında açmak için `--csv report.csv` kullan. Her satır bir uyarıdır.
+Excel gibi bir tablo programında açmak için `--csv report.csv` kullan. Her satır bir uyarıdır. Panelin üstündeki CSV bağlantısı aynı dosyayı indirir.
 
 ## Kurulum
 

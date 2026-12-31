@@ -11,6 +11,7 @@
   <header>
     <h1>Mini SIEM</h1>
     <p>{{ overview.events }} olay incelendi, {{ overview.suspicious_ips }} şüpheli IP bulundu. Zamanlar UTC.{% if live %} Canlı izleniyor.{% endif %}</p>
+    <p class="muted">Bütün uyarıları indir: <a href="{{ url_for('api_alerts_csv') }}">CSV</a>, <a href="{{ url_for('api_alerts') }}">JSON</a></p>
   </header>
 
   <nav class="tiles" aria-label="Önem derecesine göre süz">

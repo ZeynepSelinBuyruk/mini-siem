@@ -6,7 +6,7 @@ from collections.abc import Callable
 from flask import Flask, Response, render_template, request
 
 from .models import SEVERITIES, Alert, Event
-from .report import LABELS, summarize, to_json
+from .report import LABELS, summarize, to_csv, to_json
 from .timeline import build_timeline
 
 
@@ -58,5 +58,14 @@ def create_app(report: Callable[[], tuple[list[Event], list[Alert]]], live: bool
     @app.get("/api/alerts")
     def api_alerts() -> Response:
         return Response(to_json(*report()), mimetype="application/json")
+
+    @app.get("/api/alerts.csv")
+    def api_alerts_csv() -> Response:
+        # utf-8-sig: Excel'in Türkçe karakterleri doğru açması için.
+        return Response(
+            to_csv(report()[1]).encode("utf-8-sig"),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=uyarilar.csv"},
+        )
 
     return app

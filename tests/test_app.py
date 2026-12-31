@@ -100,3 +100,9 @@ def test_dashboard_draws_the_timeline_of_the_shown_alerts():
     assert client.get("/").text.count("<circle") == 2
     assert client.get("/?severity=low").text.count("<circle") == 1
     assert "Zaman çizelgesi" not in client.get("/?severity=high").text  # Tek an, çizilecek süre yok.
+
+
+def test_dashboard_offers_the_alerts_as_csv():
+    response = create_app(lambda: ([], [alert("birinci")])).test_client().get("/api/alerts.csv")
+    assert response.mimetype == "text/csv" and "uyarilar.csv" in response.headers["Content-Disposition"]
+    assert "birinci" in response.data.decode("utf-8-sig")
