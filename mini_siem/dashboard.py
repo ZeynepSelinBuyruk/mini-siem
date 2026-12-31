@@ -7,6 +7,7 @@ from flask import Flask, Response, render_template, request
 
 from .models import SEVERITIES, Alert, Event
 from .report import LABELS, summarize, to_json
+from .timeline import build_timeline
 
 
 def create_app(report: Callable[[], tuple[list[Event], list[Alert]]], live: bool = False) -> Flask:
@@ -40,9 +41,11 @@ def create_app(report: Callable[[], tuple[list[Event], list[Alert]]], live: bool
         if ip not in {address for alert in alerts for address in alert.ips}:
             ip = None
         of_ip = [a for a in alerts if ip is None or ip in a.ips]
+        shown = [a for a in of_ip if selected in (None, a.severity)]
         return render_template(
             "index.html",
-            alerts=[a for a in of_ip if selected in (None, a.severity)],
+            alerts=shown,
+            timeline=build_timeline(shown),
             overview=summarize(events, alerts),
             summary=summarize(events, of_ip),  # Kutulardaki sayılar seçilen IP'ye uyar.
             top_ips=Counter(ip for alert in alerts for ip in alert.ips).most_common(5),

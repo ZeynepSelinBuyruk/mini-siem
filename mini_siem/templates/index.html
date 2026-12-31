@@ -25,6 +25,36 @@
   </nav>
 
   <main>
+    {% if timeline %}
+    <section>
+      <h2>Zaman çizelgesi</h2>
+      <ul class="timeline">
+        {% for address, marks in timeline["rows"] %}
+        <li>
+          <code>{{ address }}</code>
+          <svg height="24" role="img" aria-label="{{ address }}: {{ marks | length }} uyarı">
+            <line class="track" x1="0" x2="100%" y1="12" y2="12"/>
+            {% for alert, start, end in marks %}
+            <g class="{{ alert.severity }}">
+              <title>{{ labels[alert.severity] }}, {{ alert.first_seen.strftime('%d.%m.%Y %H:%M:%S') }}: {{ alert.message }}</title>
+              <line x1="{{ start }}%" x2="{{ end }}%" y1="12" y2="12"/>
+              <circle cx="{{ start }}%" cy="12" r="6"/>
+            </g>
+            {% endfor %}
+          </svg>
+        </li>
+        {% endfor %}
+        <li class="axis" aria-hidden="true">
+          <span></span>
+          <div>
+            {% for moment in (timeline.start, timeline.middle, timeline.end) %}<span>{{ moment.strftime('%d.%m %H:%M') }}</span>{% endfor %}
+          </div>
+        </li>
+      </ul>
+      {% if timeline.hidden %}<p class="muted">{{ timeline.hidden }} IP daha var, hepsi aşağıdaki tabloda.</p>{% endif %}
+    </section>
+    {% endif %}
+
     <section>
       <h2>Uyarılar</h2>
       {% if ip %}

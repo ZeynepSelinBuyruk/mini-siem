@@ -92,3 +92,11 @@ def test_dashboard_shows_how_many_ips_took_part():
     shared = Alert("test", "high", "203.0.113.1", NOW, NOW, 3, "mesaj", {"ips": ["203.0.113.1", "203.0.113.2", "203.0.113.3"]})
     page = create_app(lambda: ([], [shared])).test_client().get("/").text
     assert "ve 2 IP daha" in page
+
+
+def test_dashboard_draws_the_timeline_of_the_shown_alerts():
+    later = Alert("test", "low", "198.51.100.9", NOW, NOW.replace(hour=5), 1, "ikinci")
+    client = create_app(lambda: ([], [alert("birinci"), later])).test_client()
+    assert client.get("/").text.count("<circle") == 2
+    assert client.get("/?severity=low").text.count("<circle") == 1
+    assert "Zaman çizelgesi" not in client.get("/?severity=high").text  # Tek an, çizilecek süre yok.

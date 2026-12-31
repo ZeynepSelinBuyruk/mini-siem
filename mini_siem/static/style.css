@@ -42,3 +42,16 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bars li { display: grid; grid-template-columns: 130px 1fr 24px; gap: 12px; align-items: center; padding: 5px 0; }
 .bars svg { width: 100%; }
 .bars rect { fill: var(--bar); }
+
+.timeline { margin: 0; padding: 0; list-style: none; }
+.timeline li { display: grid; grid-template-columns: 130px 1fr; gap: 20px; align-items: center; }
+.timeline svg { width: 100%; overflow: visible; }
+.timeline line { stroke-width: 4; stroke-linecap: round; }
+.timeline .track { stroke: var(--line); stroke-width: 1; }
+.timeline circle { stroke: var(--surface); stroke-width: 2; }
+.timeline .critical { --mark: #dc3c3d; }
+.timeline .high { --mark: #f18a59; }
+.timeline .medium { --mark: #fbb315; }
+.timeline .low { --mark: #8a8a8a; }
+.timeline g { background: none; fill: var(--mark); stroke: var(--mark); }
+.axis div { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
