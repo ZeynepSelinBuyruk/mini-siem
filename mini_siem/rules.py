@@ -46,6 +46,8 @@ ATTACK_PATTERNS = {
         r"(?:[;|`\n]|&&|\$\()\s*(?:cat|curl|id|ls|nc|ping|powershell|uname|wget|whoami|(?:/bin/)?(?:ba)?sh)(?![\w=-])",
         re.I,
     ),
+    # CVE-2021-44228. "${lower:j}ndi" gibi yazımlar kelimeyi gizlemek için kullanılır.
+    "Log4Shell": re.compile(r"\$\{(?:jndi:|lower:|upper:|env:|::-)", re.I),
 }
 
 # Web'den asla indirilememesi gereken dosyalar. ".env.example" gibi şablonlar gizli bilgi taşımaz.
