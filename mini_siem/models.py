@@ -35,6 +35,11 @@ class Alert:
     message: str
     evidence: dict = field(default_factory=dict)
 
+    @property
+    def ips(self) -> list[str]:
+        """Uyarıdaki bütün IP'ler. Dağıtık saldırılarda birden çok olur."""
+        return self.evidence.get("ips", [self.ip])
+
     def to_dict(self) -> dict:
         return {
             "rule": self.rule,

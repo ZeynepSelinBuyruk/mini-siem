@@ -12,14 +12,19 @@ def parse_network(text: str) -> Network:
     return ip_network(text, strict=False)
 
 
+def is_trusted(ip: str, trusted: list[Network]) -> bool:
+    return any(ip_address(ip) in network for network in trusted)
+
+
 def split_trusted(alerts: list[Alert], trusted: list[Network]) -> tuple[list[Alert], int]:
     """Gösterilecek uyarıları ve gizlenen uyarı sayısını döndürür.
 
+    Birden çok IP'li uyarı ancak IP'lerin hepsi güvenilirse gizlenir.
     Kritik uyarılar hiç gizlenmez: güvenilen bir makine de ele geçirilebilir.
     """
     shown = [
         alert
         for alert in alerts
-        if alert.severity == "critical" or not any(ip_address(alert.ip) in network for network in trusted)
+        if alert.severity == "critical" or not all(is_trusted(ip, trusted) for ip in alert.ips)
     ]
     return shown, len(alerts) - len(shown)

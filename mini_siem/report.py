@@ -17,7 +17,7 @@ def summarize(events: Sized, alerts: list[Alert]) -> dict:
     return {
         "events": len(events),
         "alerts": len(alerts),
-        "suspicious_ips": len({alert.ip for alert in alerts}),
+        "suspicious_ips": len({ip for alert in alerts for ip in alert.ips}),
         "by_severity": {severity: counts[severity] for severity in SEVERITIES},
     }
 

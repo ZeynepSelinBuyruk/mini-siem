@@ -40,7 +40,7 @@ def create_app(report: Callable[[], tuple[list[Event], list[Alert]]], live: bool
             "index.html",
             alerts=[a for a in alerts if selected in (None, a.severity)],
             summary=summarize(events, alerts),
-            top_ips=Counter(alert.ip for alert in alerts).most_common(5),
+            top_ips=Counter(ip for alert in alerts for ip in alert.ips).most_common(5),
             labels=LABELS,
             selected=selected,
             live=live,

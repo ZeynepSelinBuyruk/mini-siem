@@ -61,3 +61,9 @@ def test_live_alerts_from_trusted_ip_are_hidden(tmp_path, monkeypatch, capsys):
     assert cli.main(["--ssh", str(log), "--year", "2026", "--follow", "--trust", "192.0.2.10"]) == 0
     out = capsys.readouterr().out
     assert "203.0.113.5" in out and "192.0.2.10" not in out
+
+
+def test_alert_with_many_ips_is_hidden_only_if_all_are_trusted():
+    shared = Alert("test", "high", "192.0.2.10", NOW, NOW, 2, "mesaj", {"ips": ["192.0.2.10", "203.0.113.5"]})
+    assert split_trusted([shared], [parse_network("192.0.2.0/24")]) == ([shared], 0)
+    assert split_trusted([shared], [parse_network("192.0.2.0/24"), parse_network("203.0.113.5")]) == ([], 1)
