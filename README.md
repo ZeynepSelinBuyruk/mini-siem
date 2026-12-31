@@ -177,7 +177,7 @@ python -m mini_siem --web sizinti.log
 YÜKSEK  2026-12-20 13:00:00  203.0.113.5      Sunucu hassas dosya verdi: ayar dosyası (.env)
 ```
 
-Süreye bağlı kurallar kayan zaman penceresi kullanır. Uzun süren tek bir saldırı yüzlerce değil, tek uyarı üretir. Eşikler [`rules.py`](mini_siem/rules.py) dosyasının başındadır.
+Süreye bağlı kurallar kayan zaman penceresi kullanır. Uzun süren tek bir saldırı yüzlerce değil, tek uyarı üretir. Eşikler [`rules.py`](mini_siem/rules.py) dosyasındaki `Settings` sınıfındadır.
 
 ## Nasıl çalışır?
 
