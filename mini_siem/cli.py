@@ -4,11 +4,13 @@ import argparse
 import logging
 import sys
 import threading
+from datetime import datetime
 from pathlib import Path
 
 from .config import load_settings
 from .models import Alert, Event
 from .parsers import PARSERS, read_log
+from .period import in_period, parse_moment
 from .report import alert_line, to_csv, to_json, to_text
 from .rules import Settings, run_rules
 from .trust import Network, parse_network, split_trusted
@@ -25,6 +27,13 @@ def network_argument(text: str) -> Network:
         raise argparse.ArgumentTypeError(f"geçersiz IP veya ağ: {text}") from None
 
 
+def moment_argument(text: str) -> datetime:
+    try:
+        return parse_moment(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"geçersiz zaman: {text} (örnek: 24h, 7d, 2026-12-20T09:00)") from None
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mini_siem", description="Log dosyalarını inceler ve şüpheli davranışlar için uyarı üretir."
@@ -37,6 +46,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--demo", action="store_true", help="sample_logs klasöründeki örnek logları kullan")
     parser.add_argument("--year", type=int, help="yıl yazmayan syslog satırlarının yılı (varsayılan: bu yıl)")
+    parser.add_argument(
+        "--since", metavar="ZAMAN", type=moment_argument, help="bu andan sonrasını incele (30m, 24h, 7d veya tarih)"
+    )
+    parser.add_argument("--until", metavar="ZAMAN", type=moment_argument, help="bu andan öncesini incele")
     parser.add_argument(
         "--trust",
         metavar="IP",
@@ -73,7 +86,7 @@ def load_events(args: argparse.Namespace) -> list[Event]:
         if not found:
             print(f"Uyarı: {path} içinde tanınan {source} kaydı yok.", file=sys.stderr)
         events.extend(found)
-    return events
+    return in_period(events, args.since, args.until)
 
 
 def find_alerts(events: list[Event], trusted: list[Network], settings: Settings) -> list[Alert]:
@@ -106,7 +119,7 @@ def watch_logs(args: argparse.Namespace, settings: Settings) -> None:
     color = sys.stdout.isatty()
     tails = [LogTail(path, source, args.year) for source, path in log_files(args)]
     try:
-        events = [event for tail in tails for event in tail.poll()]
+        events = in_period([event for tail in tails for event in tail.poll()], args.since, None)
         watcher = Watcher(settings)
         watcher.feed(events)  # Rapordaki uyarılar bir daha bildirilmez.
         print(to_text(events, find_alerts(events, args.trust, settings), color))
@@ -129,8 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.demo or log_files(args)):
         parser.error("en az bir log dosyası verin veya --demo kullanın")
 
-    if args.follow and (args.demo or args.json or args.csv):
-        parser.error("--follow; --demo, --json ve --csv ile birlikte kullanılamaz")
+    if args.follow and (args.demo or args.json or args.csv or args.until):
+        parser.error("--follow; --demo, --json, --csv ve --until ile birlikte kullanılamaz")
 
     try:
         settings = load_settings(args.config) if args.config else Settings()

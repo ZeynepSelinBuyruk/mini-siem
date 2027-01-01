@@ -99,6 +99,29 @@ python -m mini_siem --ssh /var/log/auth.log --ssh /var/log/auth.log.2.gz
 
 Bütün zamanlar UTC'ye çevrilir. Saat dilimi yazmayan syslog satırları UTC kabul edilir.
 
+### Zaman aralığı
+
+Büyük bir logda yalnızca ilgilendiğin zamana bakmak için `--since` ve `--until` kullan. Şu andan geriye süre (`30m`, `24h`, `7d`) veya UTC tarih yazılabilir:
+
+```bash
+python -m mini_siem --ssh /var/log/auth.log --since 24h
+python -m mini_siem --demo --since 2026-12-20T09:00 --until 2026-12-20T10:00
+```
+
+İkinci komutun çıktısı:
+
+```text
+57 olay incelendi, 5 uyarı, 1 şüpheli IP
+
+YÜKSEK  2026-12-20 09:41:00  198.51.100.77    2 istekte SQL injection kalıbı
+YÜKSEK  2026-12-20 09:41:20  198.51.100.77    1 istekte Path traversal kalıbı
+YÜKSEK  2026-12-20 09:41:30  198.51.100.77    1 istekte XSS kalıbı
+DÜŞÜK   2026-12-20 09:30:00  198.51.100.77    20 farklı sayfa arandı (404)
+DÜŞÜK   2026-12-20 09:30:00  198.51.100.77    24 istekte tarama aracı: gobuster, sqlmap
+```
+
+Saat yazılmayan tarih o günün başı (00:00) sayılır. Aralığın dışında başlayan bir saldırının yalnızca içeride kalan kısmı sayılır.
+
 ### Güvenilen IP'ler
 
 Kendi zafiyet tarayıcın veya izleme sunucun da kurallara takılır. `--trust` bu adreslerin uyarılarını gizler; tek IP veya ağ alır ve birden çok kez verilebilir:
@@ -146,7 +169,7 @@ YÜKSEK  2026-12-20 03:12:00  203.0.113.45     40 başarısız SSH girişi, 8 fa
 YÜKSEK  2026-12-20 14:05:00  198.51.100.23    12 başarısız SSH girişi, 1 farklı kullanıcı adı
 ```
 
-Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo`, `--json` ve `--csv` ile birlikte kullanılamaz, `.gz` dosyalarını izlemez.
+Süren bir saldırı tek uyarı olarak yazılır, her yeni satırda tekrarlanmaz. Log döndürme (logrotate) sonrasında izleme yeni dosyayla devam eder. `--follow`; `--demo`, `--json`, `--csv` ve `--until` ile birlikte kullanılamaz, `.gz` dosyalarını izlemez.
 
 Aynı izlemeyi web panelinde görmek için `--serve` ekle:
 
