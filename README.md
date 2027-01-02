@@ -186,6 +186,7 @@ Panel 5 saniyede bir yenilenir; bir "Kanıt" bölümü açıkken okuman bölünm
 | `ssh_login_after_brute_force` | Şifre denemelerinden sonraki 10 dakika içinde aynı IP giriş yaparsa | Kritik | [T1078](https://attack.mitre.org/techniques/T1078/) |
 | `ssh_brute_force` | Aynı IP 2 dakikada 5 başarısız giriş yaparsa | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
 | `ssh_distributed_brute_force` | 10 dakikada 10 farklı IP aynı hesaba başarısız giriş yaparsa | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
+| `ssh_login_after_distributed_brute_force` | Dağıtık saldırıya katılan bir IP, son denemeden sonraki 10 dakika içinde aynı hesaba girerse | Kritik | [T1078](https://attack.mitre.org/techniques/T1078/) |
 | `http_brute_force` | Aynı IP, Nginx'in parola korumalı sayfasında 2 dakikada 5 yanlış parola denerse | Yüksek | [T1110](https://attack.mitre.org/techniques/T1110/) |
 | `web_attack_pattern` | Adreste veya User-Agent başlığında SQL injection, path traversal, XSS, komut enjeksiyonu veya Log4Shell kalıbı varsa | Yüksek | [T1190](https://attack.mitre.org/techniques/T1190/) |
 | `web_sensitive_file` | Sunucu `.env`, `.git/`, SSH anahtarı veya `.sql` yedeği gibi bir dosyayı verirse (200/206) | Yüksek | [T1552.001](https://attack.mitre.org/techniques/T1552/001/) |
@@ -205,6 +206,23 @@ python -m mini_siem --web sizinti.log
 1 olay incelendi, 1 uyarı, 1 şüpheli IP
 
 YÜKSEK  2026-12-20 13:00:00  203.0.113.5      Sunucu hassas dosya verdi: ayar dosyası (.env)
+```
+
+Dağıtık saldırıda her IP yalnızca birkaç kez dener, bu yüzden tek tek bakınca masum görünür. Küçük bir örnek:
+
+```bash
+for i in $(seq 10 19); do
+  echo "Dec 20 10:15:$i lab sshd[1]: Failed password for deploy from 203.0.113.$i port 1 ssh2"
+done > dagitik.log
+echo "Dec 20 10:16:00 lab sshd[1]: Accepted password for deploy from 203.0.113.14 port 1 ssh2" >> dagitik.log
+python -m mini_siem --ssh dagitik.log --year 2026
+```
+
+```text
+11 olay incelendi, 2 uyarı, 10 şüpheli IP
+
+KRİTİK  2026-12-20 10:15:10  203.0.113.14     10 IP'li dağıtık saldırıdan sonra 'deploy' hesabına giriş yapıldı
+YÜKSEK  2026-12-20 10:15:10  203.0.113.10     'deploy' hesabına 10 farklı IP'den 10 başarısız SSH girişi
 ```
 
 Süreye bağlı kurallar kayan zaman penceresi kullanır. Uzun süren tek bir saldırı yüzlerce değil, tek uyarı üretir. Eşikler [`rules.py`](mini_siem/rules.py) dosyasındaki `Settings` sınıfındadır.
@@ -251,6 +269,7 @@ Testler her push'ta GitHub Actions'ta Python 3.10 ve 3.13 ile çalışır.
 
 - Canlı izleme son 1 saatte okunan en fazla 50.000 olayı aklında tutar; daha eski uyarılar canlı panelden düşer, daha uzun süren saldırılar yeniden bildirilebilir.
 - Çok sayıda IP'ye dağıtılmış saldırıları yalnızca SSH'ta ve hepsi aynı hesabı denediğinde birleştirir.
+- Dağıtık saldırı sürerken aynı hesapta şifresini yanlış yazıp sonra giren gerçek kullanıcı da kritik uyarı üretir. Girişi kullanıcıya sorup doğrulamak gerekir.
 - Web kalıpları yalnızca istek adresine ve User-Agent başlığına bakar. POST gövdesi access.log'da bulunmaz.
 - Hassas dosya kuralı yalnızca durum koduna bakar. Olmayan sayfalara da 200 dönen siteler (tek sayfalık uygulamalar gibi) yanlış uyarı üretebilir.
 - Tarama aracı kuralı User-Agent başlığına güvenir. Saldırgan bu başlığı kolayca değiştirebilir, yani uyarı çıkmaması tarama olmadığı anlamına gelmez.

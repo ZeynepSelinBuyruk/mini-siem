@@ -199,6 +199,49 @@ def ssh_login_after_brute_force(events: list[Event], settings: Settings) -> list
     return alerts
 
 
+def ssh_login_after_distributed_brute_force(events: list[Event], settings: Settings) -> list[Alert]:
+    """Dağıtık saldırıya katılan IP'lerden biri hedefteki hesaba girmeyi başarıyor.
+
+    O IP az deneme yaptığı için `ssh_login_after_brute_force` bunu göremez.
+    """
+    failures: dict[str, list[Event]] = defaultdict(list)
+    logins: dict[str, list[Event]] = defaultdict(list)
+    for event in events:
+        if event.source == "ssh":
+            (logins if event.kind == "login_ok" else failures)[event.details["user"]].append(event)
+
+    alerts = []
+    window = timedelta(seconds=settings.distributed_seconds)
+    for user, user_failures in failures.items():
+        for burst in find_bursts(user_failures, window, settings.distributed_ips, lambda e: e.ip):
+            first_failure: dict[str, Event] = {}
+            for event in burst:
+                first_failure.setdefault(event.ip, event)
+            # Yeterince farklı IP'nin görüldüğü, yani eşiğin aşıldığı an.
+            suspicious_from = list(first_failure.values())[settings.distributed_ips - 1].time
+            deadline = burst[-1].time + timedelta(seconds=settings.compromise_seconds)
+            reported = set()
+            for login in logins[user]:
+                # Saldırıya hiç katılmamış bir IP, hesabın gerçek sahibi olabilir.
+                if login.ip in reported or login.ip not in first_failure:
+                    continue
+                if max(suspicious_from, first_failure[login.ip].time) <= login.time <= deadline:
+                    reported.add(login.ip)
+                    alerts.append(
+                        Alert(
+                            "ssh_login_after_distributed_brute_force",
+                            "critical",
+                            login.ip,
+                            burst[0].time,
+                            login.time,
+                            len(burst) + 1,
+                            f"{len(first_failure)} IP'li dağıtık saldırıdan sonra '{user}' hesabına giriş yapıldı",
+                            {"user": user, "failed_attempts": len(burst), "attacking_ips": sorted(first_failure)[:20]},
+                        )
+                    )
+    return alerts
+
+
 def http_brute_force(events: list[Event], settings: Settings) -> list[Alert]:
     """Aynı IP parola korumalı bir web sayfasında çok sayıda yanlış parola deniyor."""
     alerts = []
@@ -337,6 +380,7 @@ def web_scanner_agent(events: list[Event], settings: Settings) -> list[Alert]:
 
 RULES = [
     ssh_login_after_brute_force,
+    ssh_login_after_distributed_brute_force,
     ssh_brute_force,
     ssh_distributed_brute_force,
     http_brute_force,

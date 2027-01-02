@@ -159,3 +159,25 @@ def test_many_ips_on_one_account_are_one_alert():
 def test_many_ips_on_different_accounts_or_slowly_are_not_distributed():
     assert names([ssh(i, ip=f"203.0.113.{i}", user=f"user{i}") for i in range(20)]) == []
     assert names([ssh(i * 120, ip=f"203.0.113.{i}") for i in range(20)]) == []
+
+
+def test_login_after_distributed_attack_is_critical():
+    attack = [ssh(i, ip=f"203.0.113.{i}") for i in range(10)]
+    critical, distributed = rules.run_rules([*attack, ssh(60, "login_ok", ip="203.0.113.3")])
+    assert (critical.rule, critical.severity) == ("ssh_login_after_distributed_brute_force", "critical")
+    assert critical.ip == "203.0.113.3" and critical.evidence["failed_attempts"] == 10
+    assert distributed.rule == "ssh_distributed_brute_force"
+
+
+def test_owner_login_during_distributed_attack_is_not_critical():
+    attack = [ssh(100 + i, ip=f"203.0.113.{i}") for i in range(10)]
+    only_attack = ["ssh_distributed_brute_force"]
+    assert names([*attack, ssh(160, "login_ok", ip="192.0.2.1")]) == only_attack  # Saldırıya katılmamış IP.
+    assert names([*attack, ssh(102, "login_ok", ip="203.0.113.1")]) == only_attack  # Eşik aşılmadan önce.
+    assert names([*attack, ssh(3600, "login_ok", ip="203.0.113.1")]) == only_attack  # Çok sonra.
+
+
+def test_every_ip_that_gets_in_is_reported():
+    attack = [ssh(i, ip=f"203.0.113.{i}") for i in range(10)]
+    logins = [ssh(60 + i, "login_ok", ip=f"203.0.113.{i % 2}") for i in range(4)]
+    assert names([*attack, *logins]).count("ssh_login_after_distributed_brute_force") == 2
